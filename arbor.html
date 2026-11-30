@@ -99,6 +99,10 @@
       <div class="body" id="g-src"></div>
     </details>
     <details class="group" open>
+      <summary>Draw a line<span class="chev"></span></summary>
+      <div class="body" id="g-draw"></div>
+    </details>
+    <details class="group" open>
       <summary>Trunk<span class="chev"></span></summary>
       <div class="body" id="g-trunk"></div>
     </details>
@@ -210,6 +214,8 @@ const hex2lin = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 25
 const DEFAULTS = {
   // seed & planting
   seed:7,
+  // drawn line
+  fromLine:0, lineR:0.06, curl:0, drawPlane:"wall", growOnDraw:1, growSecs:8, strokeVer:0,
   // trunk (struct)
   height:8, trunkR:0.30, taper:0.78, trunkBend:0.35, lean:0, flare:0.6, buttress:0.15,
   // branching (struct)
@@ -235,12 +241,12 @@ const DEFAULTS = {
   // display
   res:"1280x720"
 };
-const STRUCT = new Set(["seed","height","trunkR","taper","trunkBend","lean","flare","buttress","levels","nBranch","nSub","bareBase",
+const STRUCT = new Set(["seed","fromLine","lineR","curl","strokeVer","height","trunkR","taper","trunkBend","lean","flare","buttress","levels","nBranch","nSub","bareBase",
   "crown","angle","angleVar","subAngle","lenRatio","subLen","radRatio","whorl","phyllo","gravity","curve",
   "leafDepth","leafCount","leafPlace","leafSpan","leafAngle","leafPair","leafDroop","leafRoll","detail","treeCount","spread","scaleVar","variants"]);
 const STRUCT_LIST = [...STRUCT];
 /* a look sets the tree and how it is dressed — never the seed, the camera or the stage */
-const KEEP_KEYS = new Set(["seed","yaw","pitch","zoom","fov","camY","spin","bgMode","skyTop","skyBot","ground","groundCol","fog","sunAz","sunEl","ambient","exposure","res",
+const KEEP_KEYS = new Set(["seed","fromLine","growOnDraw","growSecs","drawPlane","strokeVer","yaw","pitch","zoom","fov","camY","spin","bgMode","skyTop","skyBot","ground","groundCol","fog","sunAz","sunEl","ambient","exposure","res",
   "treeCount","spread","scaleVar","variants","detail","grow","wind","windSpeed","windDir","gust","flutter"]);
 const LOOKS = {
   "Oak": {},
@@ -287,6 +293,11 @@ const LOOKS = {
                         leafCol:"#18e0c8", leafCol2:"#ff2d95", flowerCol:"#ffe35a", leafVar:0.6, barkStyle:1, barkCol:"#2a1e3a", barkVar:0.6,
                         stage:{ bgMode:"black", ground:0, fog:0, ambient:0.25, exposure:0.75 } }
 };
+LOOKS["Vines on a line"] = { levels:3, nBranch:26, nSub:4, bareBase:0, crown:"cylindrical", angle:72, angleVar:0.5, subAngle:58, lenRatio:0.5, subLen:0.78, radRatio:0.42,
+  gravity:0.7, curve:0.9, curl:0.85, taper:0.3, lineR:0.06, leafDepth:1, leafCount:9, leafPlace:"along", leafSpan:0.9, leafAngle:60, leafPair:1, leafDroop:0.5, leafRoll:0.4,
+  leafShape:1, leafSize:0.2, leafAspect:0.75, leafCol:"#3f8a3a", leafCol2:"#c9a03a", leafVar:0.4, barkStyle:1, barkCol:"#4b3a2a", barkVar:0.4 };
+LOOKS["Neon vines"] = Object.assign({}, LOOKS["Vines on a line"], { leafCol:"#18e0c8", leafCol2:"#ff2d95", flowerCol:"#ffe35a", flowers:0.05, glow:0.45, translucency:0.8, autumn:0.4,
+  leafVar:0.6, barkCol:"#2a1e3a", stage:{ bgMode:"black", ground:0, fog:0, ambient:0.25, exposure:0.75 } });
 const CROWNS = ["conical", "spherical", "hemispherical", "cylindrical", "flame", "vase", "umbrella"];
 
 let P = Object.assign({}, DEFAULTS);
@@ -298,8 +309,9 @@ const Drive = (window.UnlimiterDrive)
   ? UnlimiterDrive.create({ onChange:() => {}, getOutputCanvas:() => cv })
   : null;
 let GRP = "";
+const NOMOD = new Set(["growSecs"]);
 function registerMod(key, label, min, max){
-  if(!Drive || STRUCT.has(key)) return;            // structural = regrows the tree: never modulated
+  if(!Drive || STRUCT.has(key) || NOMOD.has(key)) return;            // structural = regrows the tree: never modulated
   Drive.registerTarget(key, GRP ? GRP + " — " + label : label, min, max);
 }
 
@@ -374,6 +386,17 @@ slider(gS, "seed", "Seed", 1, 9999, 1, "");
 buttons(gS, [["bRoll", "Roll seed"]]);
 note(gS, "Same seed + same settings = the same tree, every time. A points cable into the plant port stands one tree on each point (Forest group sets the rest).");
 
+GRP = "Draw";
+const gDr = $("g-draw");
+buttons(gDr, [["bDraw", "✎ Draw a line"]]);
+select(gDr, "drawPlane", "Draw on", [["wall", "A wall facing the camera"], ["ground", "The ground"]]);
+check(gDr, "fromLine", "Grow from the drawn line");
+check(gDr, "growOnDraw", "Grow as soon as it's drawn");
+slider(gDr, "growSecs", "Growing time", 1, 40, 0.5, " s");
+slider(gDr, "lineR", "Line thickness", 0.01, 0.4, 0.005, " m");
+buttons(gDr, [["bUndo", "Undo last line"], ["bClear", "Clear lines"]]);
+note(gDr, "Press Draw, then drag across the picture: the line becomes a stem, and branches, tendrils and leaves grow out of it using the Branching and Foliage settings below. Draw several; each grows after the last. Right-drag orbits while you draw, so you can draw from another side — the lines stay in 3D. Esc stops, Ctrl+Z undoes.");
+
 GRP = "Trunk";
 const gT = $("g-trunk");
 slider(gT, "height", "Height", 2, 30, 0.1, " m");
@@ -401,6 +424,7 @@ slider(gB, "whorl", "Branches per whorl", 1, 8, 1, "");
 slider(gB, "phyllo", "Spiral step", 0, 360, 0.5, "°");
 slider(gB, "gravity", "Gravity — droop", -1, 1.6, 0.01, "");
 slider(gB, "curve", "Branch wander", 0, 1.5, 0.01, "");
+slider(gB, "curl", "Tendril curl", 0, 1.5, 0.01, "");
 note(gB, "Whorls (3–6) make pines and frangipani; 137.5° is the golden angle most spiral growth uses. Negative gravity lifts branches (vase shapes).");
 
 GRP = "Foliage";
@@ -502,7 +526,8 @@ function vis(){
   const show = (k, on) => { if(rows[k]) rows[k].classList.toggle("hidden", !on); };
   show("leafPair", P.leafPlace === "along");
   show("flowerSize", P.flowers > 0);
-  const forest = P.treeCount > 1;
+  show("treeCount", !P.fromLine); show("growSecs", !!P.growOnDraw);
+  const forest = P.treeCount > 1 && !P.fromLine;
   ["spread", "scaleVar", "variants"].forEach(k => show(k, forest || rackPlant));
   show("expForest", forest || !!rackPlant);
   show("sunAz", true);
@@ -538,7 +563,8 @@ function generate(Pg, seed){
   const Rg = mulberry32(seed | 0);
   const rnd = () => Rg(), rr = (a, b) => a + (b - a) * Rg(), rs = () => Rg() * 2 - 1;
   const det = DETAIL[Pg.detail] || DETAIL.med;
-  const H = Pg.height, maxL = Pg.levels | 0;
+  let H = Pg.height, Href = H, nTop = Pg.nBranch, curSk = 0;
+  const maxL = Pg.levels | 0;
   const crown = CROWN[Pg.crown] || CROWN.spherical;
   const branches = [];
 
@@ -549,6 +575,7 @@ function generate(Pg, seed){
     const tp = level === 0 ? Pg.taper : Math.min(0.97, Pg.taper + 0.12);
     const bend = level === 0 ? Pg.trunkBend : Pg.curve;
     const grav = Pg.gravity * (level === 0 ? 0.15 : 1);
+    const cax = Pg.curl > 0 && level > 0 ? vnorm(vcross(dir, [rs(), rs(), rs()])) : null;   // tendrils turn about this axis
     const p = start.slice(), d = dir.slice();
     let dist = dist0;
     const pts = [];
@@ -561,12 +588,13 @@ function generate(Pg, seed){
         const w = bend * 0.16 * Math.min(1.2, step * 1.4 + 0.2);
         d[0] += rs() * w; d[1] += rs() * w * 0.6; d[2] += rs() * w;
         d[1] -= grav * 0.5 * step * (0.35 + 0.65 * t);
+        if(cax){ const cr = vcross(cax, d), cc = Pg.curl * 0.2; d[0] += cr[0] * cc; d[1] += cr[1] * cc; d[2] += cr[2] * cc; }
         const l = Math.hypot(d[0], d[1], d[2]); d[0] /= l; d[1] /= l; d[2] /= l;
         p[0] += d[0] * step; p[1] += d[1] * step; p[2] += d[2] * step;
         dist += step;
       }
     }
-    const br = { pts, level, parent, shade, phase:rnd() * TAU, len, tip:d.slice() };
+    const br = { pts, level, parent, shade, phase:rnd() * TAU, len, tip:d.slice(), sk:curSk };
     const bi = branches.push(br) - 1;
     if(level < maxL) spawn(br, bi);
     return bi;
@@ -574,7 +602,7 @@ function generate(Pg, seed){
 
   function spawn(br, bi){
     const L = br.level;
-    const n = L === 0 ? Pg.nBranch : Math.max(1, Math.round(Pg.nSub * Math.pow(0.85, L - 1)));
+    const n = L === 0 ? nTop : Math.max(1, Math.round(Pg.nSub * Math.pow(0.85, L - 1)));
     const whorl = L === 0 ? Math.max(1, Pg.whorl | 0) : 1;
     const groups = Math.max(1, Math.ceil(n / whorl));
     const t0 = L === 0 ? Pg.bareBase : 0.15, t1 = L === 0 ? 0.985 : 0.97;
@@ -595,7 +623,7 @@ function generate(Pg, seed){
         const side = [u[0] * Math.cos(phi) + v[0] * Math.sin(phi), u[1] * Math.cos(phi) + v[1] * Math.sin(phi), u[2] * Math.cos(phi) + v[2] * Math.sin(phi)];
         const cd = vnorm([T[0] * Math.cos(ang) + side[0] * Math.sin(ang), T[1] * Math.cos(ang) + side[1] * Math.sin(ang), T[2] * Math.cos(ang) + side[2] * Math.sin(ang)]);
         let clen;
-        if(L === 0){ const tr = (t - t0) / Math.max(0.001, t1 - t0); clen = H * Pg.lenRatio * crown(clamp(tr, 0, 1)) * rr(0.85, 1.15); }
+        if(L === 0){ const tr = (t - t0) / Math.max(0.001, t1 - t0); clen = Href * Pg.lenRatio * crown(clamp(tr, 0, 1)) * rr(0.85, 1.15); }
         else clen = br.len * Pg.subLen * (1 - 0.5 * t) * rr(0.8, 1.2);
         const cr = Math.max(0.0025, Math.min(pr * Pg.radRatio, pr * 0.9));
         const start = [px - cd[0] * pr * 0.4, py - cd[1] * pr * 0.4, pz - cd[2] * pr * 0.4];
@@ -604,9 +632,26 @@ function generate(Pg, seed){
     }
   }
 
+  if(Pg.fromLine){
+    // the trunk is the line the user drew: one spine per stroke, each grown after the last
+    if(!Pg.strokes.length) return emptyTree(Pg, seed, det);
+    Pg.strokes.forEach((S, k) => {
+      curSk = k; Href = clamp(S.len * 0.45, 1.2, 40); nTop = clamp(Math.round(Pg.nBranch * S.len / 8), 3, 160);
+      const pts = [], n = S.pts.length; let dist = 0;
+      S.pts.forEach((q, i) => {
+        if(i) dist += Math.hypot(q[0] - S.pts[i - 1][0], q[1] - S.pts[i - 1][1], q[2] - S.pts[i - 1][2]);
+        pts.push({ x:q[0], y:q[1], z:q[2], r:Pg.lineR * Math.max(0.02, 1 - Pg.taper * i / (n - 1)), d:dist });
+      });
+      const a = S.pts[n - 2], b = S.pts[n - 1];
+      const br = { pts, level:0, parent:-1, shade:rnd() * 0.5, phase:rnd() * TAU, len:S.len, tip:vnorm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), sk:k, drawn:true };
+      const bi = branches.push(br) - 1;
+      if(maxL >= 1) spawn(br, bi);
+    });
+  } else {
   // the trunk
-  const lean = Pg.lean * Math.PI / 180, laz = rnd() * TAU;
+    const lean = Pg.lean * Math.PI / 180, laz = rnd() * TAU;
   branch([0, -0.05, 0], vnorm([Math.sin(lean) * Math.cos(laz), Math.cos(lean), Math.sin(lean) * Math.sin(laz)]), H, Pg.trunkR, 0, -1, 0, rnd() * 0.5);
+  }
 
   // extents and the skeleton's longest path (for wind weight and growth order)
   let maxD = 0, maxY = 0, maxRad = 0;
@@ -616,6 +661,9 @@ function generate(Pg, seed){
     const h = Math.hypot(p.x, p.z); if(h > maxRad) maxRad = h;
   }
   maxD = Math.max(maxD, 1e-3);
+  const KS = Pg.fromLine ? Pg.strokes.length : 1, maxDs = new Array(KS).fill(1e-3);
+  for(const br of branches) for(const p of br.pts) if(p.d > maxDs[br.sk]) maxDs[br.sk] = p.d;
+  const birthLeaf = (sk, d) => (sk + Math.min(1, d / maxDs[sk] * 0.88 + 0.05)) / KS;
 
   // leaves: 18 floats each — pos3 dir3 side3 size flex birth phase ao rnd4
   const leaves = [];
@@ -657,7 +705,7 @@ function generate(Pg, seed){
       s = [s[0] * cr + n2[0] * sr, s[1] * cr + n2[1] * sr, s[2] * cr + n2[2] * sr];
       const fl = Math.pow(pd / maxD, 1.35);
       leaves.push(px, py, pz, dir[0], dir[1], dir[2], s[0], s[1], s[2],
-        rr(0.75, 1.25), fl, (pd / maxD) * 0.88 + 0.05, br.phase + pd * 0.3, 1,
+        rr(0.75, 1.25), fl, birthLeaf(br.sk, pd), br.phase + pd * 0.3, 1,
         rnd(), rnd(), rnd(), rnd());
     }
   }
@@ -676,9 +724,12 @@ function generate(Pg, seed){
   }
   for(const l of [leaves]) for(let i = 0; i < nL; i++){ const y = l[i * 18 + 1]; if(y > maxY) maxY = y; const h = Math.hypot(l[i * 18], l[i * 18 + 2]); if(h > maxRad) maxRad = h; }
 
-  return { branches, leaves:Float32Array.from(leaves), nLeaves:nL, maxD, H:maxY, R:maxRad + 0.4, det, params:Pg, seed };
+  return { branches, leaves:Float32Array.from(leaves), nLeaves:nL, maxD, maxDs, K:KS, H:maxY, R:maxRad + 0.4, det, params:Pg, seed };
 }
 
+function emptyTree(Pg, seed, det){
+  return { branches:[], leaves:new Float32Array(0), nLeaves:0, maxD:1, maxDs:[1], K:1, H:6, R:6, det, params:Pg, seed };
+}
 /* tube mesh: 13 floats a vertex — pos3 normal3 centre3 shade flex birth phase */
 function buildMesh(tree){
   const Pg = tree.params, det = tree.det, H = Pg.height, maxD = tree.maxD;
@@ -699,13 +750,13 @@ function buildMesh(tree){
       else { const k = vdot(Nn, T); Nn = vnorm([Nn[0] - T[0] * k, Nn[1] - T[1] * k, Nn[2] - T[2] * k]); }
       const B = vcross(T, Nn);
       const p = pts[i];
-      const flex = Math.pow(p.d / maxD, 1.35), birth = (p.d / maxD) * 0.88;
+      const flex = Math.pow(p.d / maxD, 1.35), birth = (br.sk + (p.d / tree.maxDs[br.sk]) * 0.88) / tree.K;
       const fade = br.level === 0 ? Math.exp(-Math.max(0, p.y) / (0.15 * H + 0.3)) : 0;
       for(let j = 0; j <= R; j++){
         const th = j / R * TAU, c = Math.cos(th), s = Math.sin(th);
         const dx = Nn[0] * c + B[0] * s, dy = Nn[1] * c + B[1] * s, dz = Nn[2] * c + B[2] * s;
         let r = p.r;
-        if(br.level === 0 && Pg.buttress > 0){ const lobe = Math.pow(Math.max(0, Math.cos(5 * th + br.phase)), 2); r *= 1 + Pg.buttress * 0.9 * lobe * fade; }
+        if(br.level === 0 && !br.drawn && Pg.buttress > 0){ const lobe = Math.pow(Math.max(0, Math.cos(5 * th + br.phase)), 2); r *= 1 + Pg.buttress * 0.9 * lobe * fade; }
         vb[vo++] = p.x + dx * r; vb[vo++] = p.y + dy * r; vb[vo++] = p.z + dz * r;
         vb[vo++] = dx; vb[vo++] = dy; vb[vo++] = dz;
         vb[vo++] = p.x; vb[vo++] = p.y; vb[vo++] = p.z;
@@ -724,7 +775,7 @@ function buildMesh(tree){
 /* ============================ shaders ============================ */
 const GLSL_COMMON = `
 uniform vec3 uSunDir, uCam, uFogCol, uSkyAmb, uGndAmb;
-uniform float uAmb, uExp, uFog, uTime, uWind, uWindSpeed, uGust, uGrow, uTreeH;
+uniform float uAmb, uExp, uFog, uTime, uWind, uWindSpeed, uGust, uGrow, uTreeH, uGrowSoft;
 uniform vec2 uWindDir;
 uniform vec4 uInst;                       // x z rotY scale
 vec3 sway(vec3 wp, float flex, float phase){
@@ -796,7 +847,7 @@ uniform mat4 uVP;
 ${GLSL_COMMON}
 out vec3 vNor, vLocal, vWorld; out float vShade;
 void main(){
-  float k = clamp((uGrow - aBirth) / 0.06, 0.0, 1.0);
+  float k = clamp((uGrow - aBirth) / (0.06 * uGrowSoft), 0.0, 1.0);
   vec3 p = aCen + (aPos - aCen) * k;
   vec3 q = toWorld(p);
   q += sway(q, aFlex, aPhase + uInst.x * 0.37);
@@ -858,7 +909,7 @@ void main(){
     tA = clamp(max(uAutumn, 0.6) * 1.6 - aRnd.x * 0.7, 0.0, 1.0);
     ao = 1.0; flower = false; shp = float(uShape); sizeMul = 1.0;
   } else {
-    float gk = clamp((uGrow - aBirth) / 0.1, 0.0, 1.0);
+    float gk = clamp((uGrow - aBirth) / (0.1 * uGrowSoft), 0.0, 1.0);
     float ak = clamp((uLeafAmt - aRnd.z) / 0.12, 0.0, 1.0);
     vis = flower ? gk : gk * ak;
     pos = toWorld(aPos);
@@ -956,6 +1007,13 @@ function program(vs, fs){
   for(let i = 0; i < n; i++){ const nm = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, ""); u[nm] = gl.getUniformLocation(p, nm); }
   return { p, u };
 }
+const PPT = program(`#version 300 es
+layout(location=0) in vec3 aPos; uniform mat4 uVP;
+void main(){ gl_Position = uVP * vec4(aPos, 1.0); gl_PointSize = 9.0; }`, `#version 300 es
+precision highp float; out vec4 o;
+void main(){ float d = length(gl_PointCoord * 2.0 - 1.0); if(d > 1.0) discard; o = vec4(0.5, 1.0, 0.85, 1.0 - smoothstep(0.5, 1.0, d)); }`);
+const pBuf = gl.createBuffer(), pVAO = gl.createVertexArray();
+gl.bindVertexArray(pVAO); gl.bindBuffer(gl.ARRAY_BUFFER, pBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
 const PSKY = program(VS_SKY, FS_SKY), PBR = program(VS_BRANCH, FS_BRANCH), PLF = program(VS_LEAF, FS_LEAF), PGR = program(VS_GROUND, FS_GROUND);
 
 const quadBuf = gl.createBuffer();
@@ -986,7 +1044,9 @@ let INST = [];           // { x, z, rot, scale, v }
 let FALL = null;         // { vao, buf, n }
 let gens = 0, genMs = 0, lastSig = "", lastGenAt = 0, genVersion = 0;
 let rackPlant = null, plantVer = -1, plantSeen = -1;
+let drawMode = false, drawing = false, drawPts = [], drawLast = null, STROKES = [], STROKE_RS = [], lastVP = null, lastCam = [0, 5, 10], growAnim = null, growPending = false;
 let sceneInfo = { H:8, R:6, far:0, fitR:8, crownR:5, tris:0, leaves:0, trees:1 };
+let viewInfo = sceneInfo;
 
 function uploadVariant(tree){
   const mesh = buildMesh(tree);
@@ -1054,10 +1114,10 @@ function layoutInstances(K, H){
 function rebuild(){
   const t0 = performance.now();
   freeScene();
-  const forest = P.treeCount > 1 || !!rackPlant;
+  const forest = !P.fromLine && (P.treeCount > 1 || !!rackPlant);
   const K = forest ? Math.max(1, P.variants | 0) : 1;
-  for(let k = 0; k < K; k++) TREES.push(uploadVariant(generate(P, P.seed + k * 7919)));
-  INST = layoutInstances(K, TREES[0].tree.H);
+  for(let k = 0; k < K; k++) TREES.push(uploadVariant(generate(Object.assign({}, P, { strokes:STROKE_RS }), P.seed + k * 7919)));
+  INST = P.fromLine ? [{ x:0, z:0, rot:0, scale:1, v:0 }] : layoutInstances(K, TREES[0].tree.H);
   // falling leaves: spawn points sampled from real leaves, moved to world space
   const NF = 900, fd = new Float32Array(NF * 18), RR = mulberry32(P.seed * 17 + 3);
   for(let i = 0; i < NF; i++){
@@ -1079,6 +1139,7 @@ function rebuild(){
   for(const inst of INST){ const t = TREES[inst.v % TREES.length]; tris += t.nIdx / 3 + t.nLeaf * 2; leaves += t.nLeaf; far = Math.max(far, Math.hypot(inst.x, inst.z)); }
   const T0 = TREES[0].tree;
   sceneInfo = { H:T0.H, R:T0.R, far, fitR:Math.max(T0.H * 0.62, T0.R + far), crownR:T0.R, tris, leaves, trees:INST.length };
+  if(!drawMode) viewInfo = sceneInfo;
   buildGround(Math.max(40, (far + T0.R) * 1.8));
   nodesCache = null; leavesCache = null;
   genMs = performance.now() - t0; gens++; genVersion++; lastGenAt = performance.now();
@@ -1129,7 +1190,7 @@ function setCommon(prog, q, cam, time){
   const set3 = (n, v) => { if(u[n]) gl.uniform3fv(u[n], v); }, set1 = (n, v) => { if(u[n]) gl.uniform1f(u[n], v); };
   set3("uSunDir", sun); set3("uCam", cam); set3("uFogCol", ENV.fog); set3("uSkyAmb", [0.5, 0.62, 0.8]); set3("uGndAmb", [0.32, 0.27, 0.2]);
   set1("uAmb", q.ambient); set1("uExp", q.exposure); set1("uFog", q.fog); set1("uTime", time);
-  set1("uWind", q.wind); set1("uWindSpeed", q.windSpeed); set1("uGust", q.gust); set1("uGrow", q.grow); set1("uTreeH", sceneInfo.H);
+  set1("uWind", q.wind); set1("uWindSpeed", q.windSpeed); set1("uGust", q.gust); set1("uGrow", q.grow); set1("uTreeH", sceneInfo.H); set1("uGrowSoft", 1 / Math.max(1, TREES[0] ? TREES[0].tree.K : 1));
   if(u.uWindDir){ const a = q.windDir * Math.PI / 180; gl.uniform2f(u.uWindDir, Math.sin(a), Math.cos(a)); }
 }
 const ENV = { top:[0, 0, 0], bot:[0, 0, 0], fog:[0, 0, 0] };
@@ -1146,7 +1207,7 @@ function render(q, time){
   if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
   gl.viewport(0, 0, w, h);
   updateEnv(q);
-  const si = sceneInfo, asp = w / h;
+  const si = viewInfo, asp = w / h;
   const fov = q.fov * Math.PI / 180;
   const needV = si.H * Math.max(q.camY, 1 - q.camY) * 1.4, needH = (si.crownR + si.far) / asp * 1.05;
   const dist = Math.max(needV, needH, 1) / Math.tan(Math.min(fov, 1.4) / 2) / Math.max(0.2, q.zoom);
@@ -1156,6 +1217,7 @@ function render(q, time){
   const V = lookAt(cam, tgt, [0, 1, 0]);
   const Pm = persp(fov, asp, Math.max(0.05, dist * 0.02), dist * 40 + 400);
   const VP = mmul(Pm, V);
+  lastVP = VP; lastCam = cam;
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
   gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
@@ -1173,7 +1235,7 @@ function render(q, time){
     gl.useProgram(PGR.p); setCommon(PGR, q, cam, time);
     gl.uniformMatrix4fv(PGR.u.uVP, false, VP);
     gl.uniform3fv(PGR.u.uGround, hex2lin(q.groundCol)); gl.uniform1f(PGR.u.uRadius, groundRadius);
-    const sd = sunVec(q.sunAz, q.sunEl), sh = INST.length === 1 ? si.crownR * 0.9 : 0;
+    const sd = sunVec(q.sunAz, q.sunEl), sh = INST.length === 1 && TREES[0].nLeaf > 0 ? si.crownR * 0.9 : 0;
     gl.uniform1f(PGR.u.uShR, sh); gl.uniform2f(PGR.u.uShOff, -sd[0] / Math.max(0.2, sd[1]) * si.H * 0.25, -sd[2] / Math.max(0.2, sd[1]) * si.H * 0.25);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     gl.bindVertexArray(groundVAO); gl.drawElements(gl.TRIANGLES, groundN, gl.UNSIGNED_SHORT, 0);
@@ -1186,6 +1248,7 @@ function render(q, time){
   gl.uniform3fv(PBR.u.uBark, hex2lin(q.barkCol)); gl.uniform1f(PBR.u.uBarkVar, q.barkVar); gl.uniform1i(PBR.u.uBarkStyle, q.barkStyle | 0);
   for(const inst of INST){
     const t = TREES[inst.v % TREES.length];
+    if(!t.nIdx) continue;
     gl.uniform4f(PBR.u.uInst, inst.x, inst.z, inst.rot, inst.scale);
     gl.bindVertexArray(t.bvao); gl.drawElements(gl.TRIANGLES, t.nIdx, gl.UNSIGNED_INT, 0);
   }
@@ -1213,6 +1276,14 @@ function render(q, time){
     gl.bindVertexArray(FALL.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nf);
   }
   gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+  if(drawPts.length){
+    gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(PPT.p); gl.uniformMatrix4fv(PPT.u.uVP, false, VP);
+    gl.bindVertexArray(pVAO); gl.bindBuffer(gl.ARRAY_BUFFER, pBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(drawPts.flat()), gl.DYNAMIC_DRAW);
+    gl.drawArrays(gl.POINTS, 0, drawPts.length);
+    gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
+  }
   gl.bindVertexArray(null);
 }
 
@@ -1225,7 +1296,15 @@ function frame(now){
   const sig = structSig();
   if(sig !== lastSig){
     if(!dirtySince) dirtySince = now;
-    if(now - lastGenAt > 90 || !TREES.length){ lastSig = sig; dirtySince = 0; rebuild(); status(); }
+    if(now - lastGenAt > 90 || !TREES.length){
+      lastSig = sig; dirtySince = 0; rebuild(); status();
+      if(growPending){ growPending = false; growAnim = { t0:now, from:P.grow }; }
+    }
+  }
+  if(growAnim){
+    const u = clamp((now - growAnim.t0) / (Math.max(0.5, P.growSecs) * 1000), 0, 1);
+    P.grow = lerp(growAnim.from, 1, u * u * (3 - 2 * u)); bound.grow();
+    if(u >= 1) growAnim = null;
   }
   Q = Drive ? Drive.resolve(P) : P;
   autoYaw += (Q.spin || 0) * dt;
@@ -1236,20 +1315,95 @@ function frame(now){
 /* ============================ interaction ============================ */
 let drag = null;
 cv.addEventListener("contextmenu", e => e.preventDefault());
-cv.addEventListener("pointerdown", e => { drag = { x:e.clientX, y:e.clientY, pan:e.button === 2 || e.shiftKey }; cv.setPointerCapture(e.pointerId); cv.style.cursor = "grabbing"; });
+cv.addEventListener("pointerdown", e => {
+  cv.setPointerCapture(e.pointerId);
+  if(drawMode && e.button === 0 && !e.shiftKey){ drawing = true; drawPts = []; drawLast = null; addDrawPt(e); return; }
+  drag = { x:e.clientX, y:e.clientY, pan:(e.button === 2 && !drawMode) || e.shiftKey }; cv.style.cursor = "grabbing";
+});
 cv.addEventListener("pointermove", e => {
+  if(drawing){ addDrawPt(e); return; }
   if(!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
   if(drag.pan){ P.camY = clamp(P.camY + dy / cv.clientHeight * 0.9, 0, 1); bound.camY(); }
   else { P.yaw = ((P.yaw - dx * 0.35 + 540) % 360) - 180; P.pitch = clamp(P.pitch + dy * 0.3, -20, 80); bound.yaw(); bound.pitch(); }
 });
-const endDrag = () => { drag = null; cv.style.cursor = "grab"; };
+const endDrag = () => { if(drawing){ drawing = false; commitStroke(); } drag = null; cv.style.cursor = drawMode ? "crosshair" : "grab"; };
 cv.addEventListener("pointerup", endDrag); cv.addEventListener("pointercancel", endDrag);
 cv.addEventListener("wheel", e => { e.preventDefault(); P.zoom = clamp(P.zoom * Math.pow(1.0015, -e.deltaY), 0.3, 4); bound.zoom(); }, { passive:false });
-function resetView(){ P.yaw = DEFAULTS.yaw; P.pitch = DEFAULTS.pitch; P.zoom = 1; P.camY = DEFAULTS.camY; autoYaw = 0; bound.yaw(); bound.pitch(); bound.zoom(); bound.camY(); }
+function resetView(){ viewInfo = sceneInfo; P.yaw = DEFAULTS.yaw; P.pitch = DEFAULTS.pitch; P.zoom = 1; P.camY = DEFAULTS.camY; autoYaw = 0; bound.yaw(); bound.pitch(); bound.zoom(); bound.camY(); }
 cv.addEventListener("dblclick", resetView);
 $("bView").addEventListener("click", resetView);
 $("bRoll").addEventListener("click", () => { P.seed = 1 + Math.floor(Math.random() * 9999); bound.seed(); });
+
+/* ============================ drawing a line ============================
+   The mouse ray is cast from the camera through the pointer and meets either a wall
+   (vertical, facing the camera, through the tree's foot) or the ground. Points are
+   kept in tree space, so you can orbit and draw the next line from another side.   */
+function pick(e){
+  if(!lastVP) return null;
+  const r = cv.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width * 2 - 1, ny = 1 - (e.clientY - r.top) / r.height * 2;
+  const inv = minv(lastVP);
+  const un = z => { const w = inv[3] * nx + inv[7] * ny + inv[11] * z + inv[15]; return [(inv[0] * nx + inv[4] * ny + inv[8] * z + inv[12]) / w, (inv[1] * nx + inv[5] * ny + inv[9] * z + inv[13]) / w, (inv[2] * nx + inv[6] * ny + inv[10] * z + inv[14]) / w]; };
+  const a = un(-1), b = un(1), d = vnorm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), o = lastCam;
+  let t;
+  if(P.drawPlane === "ground"){ if(Math.abs(d[1]) < 1e-3) return null; t = -o[1] / d[1]; }
+  else { const n = vnorm([o[0], 0, o[2]]), dn = vdot(d, n); if(Math.abs(dn) < 1e-3) return null; t = -vdot(o, n) / dn; }
+  if(!(t > 0)) return null;
+  const p = [o[0] + d[0] * t, Math.max(-0.05, o[1] + d[1] * t), o[2] + d[2] * t];
+  return Math.hypot(p[0], p[1], p[2]) > 120 ? null : p;
+}
+function addDrawPt(e){
+  if(drawLast && Math.hypot(e.clientX - drawLast[0], e.clientY - drawLast[1]) < 4) return;
+  const p = pick(e); if(!p) return;
+  drawLast = [e.clientX, e.clientY]; drawPts.push(p);
+}
+function prepStroke(raw){
+  let p = raw.map(q => q.slice());
+  for(let it = 0; it < 2; it++){                       // Chaikin smoothing: takes the shake out of a hand-drawn line
+    const o = [p[0]];
+    for(let i = 0; i < p.length - 1; i++){ const a = p[i], b = p[i + 1]; o.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1], 0.75 * a[2] + 0.25 * b[2]], [0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1], 0.25 * a[2] + 0.75 * b[2]]); }
+    o.push(p[p.length - 1]); p = o;
+  }
+  const cum = [0]; for(let i = 1; i < p.length; i++) cum.push(cum[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1], p[i][2] - p[i - 1][2]));
+  const L = cum[cum.length - 1], n = clamp(Math.round(L / 0.3), 6, 100), out = [];
+  for(let k = 0; k <= n; k++){
+    const target = L * k / n; let i = 1; while(i < cum.length - 1 && cum[i] < target) i++;
+    const f = (target - cum[i - 1]) / Math.max(1e-9, cum[i] - cum[i - 1]);
+    out.push([lerp(p[i - 1][0], p[i][0], f), lerp(p[i - 1][1], p[i][1], f), lerp(p[i - 1][2], p[i][2], f)]);
+  }
+  return { pts:out, len:L };
+}
+function strokesChanged(grow){
+  P.strokeVer++;
+  if(!P.fromLine){ P.fromLine = 1; if(!/vines/i.test(P.look)) applyLook("Vines on a line"); }
+  if(grow && P.growOnDraw && STROKES.length){ const K = STROKES.length; P.grow = (K - 1) / K; growPending = true; growAnim = null; }
+  else { P.grow = 1; growAnim = null; growPending = false; }
+  syncUI();
+}
+function commitStroke(){
+  const raw = drawPts; drawPts = [];
+  let len = 0; for(let i = 1; i < raw.length; i++) len += Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1], raw[i][2] - raw[i - 1][2]);
+  if(raw.length < 3 || len < 0.6) return;
+  STROKES.push(raw); STROKE_RS.push(prepStroke(raw));
+  strokesChanged(true);
+}
+function setDraw(on){
+  drawMode = on; $("bDraw").classList.toggle("on", on);
+  $("bDraw").textContent = on ? "✎ Drawing — click to stop" : "✎ Draw a line";
+  cv.style.cursor = on ? "crosshair" : "grab";
+  srcNote.textContent = on ? "Drag to draw on " + (P.drawPlane === "ground" ? "the ground" : "the wall") + " · right-drag orbits · Esc stops · Ctrl+Z undoes" : "";
+  if(!on){ viewInfo = sceneInfo; drawing = false; drawPts = []; }
+}
+$("bDraw").addEventListener("click", () => setDraw(!drawMode));
+rows.drawPlane.querySelector("select").addEventListener("change", () => { if(drawMode) setDraw(true); });
+$("bUndo").addEventListener("click", () => { if(STROKES.length){ STROKES.pop(); STROKE_RS.pop(); strokesChanged(false); } });
+$("bClear").addEventListener("click", () => { if(STROKES.length){ STROKES.length = 0; STROKE_RS.length = 0; strokesChanged(false); } });
+rows.grow.querySelector("input").addEventListener("input", () => { growAnim = null; growPending = false; });
+window.addEventListener("keydown", e => {
+  if(e.key === "Escape" && drawMode) setDraw(false);
+  const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((e.target || {}).tagName || "") && e.target.type !== "range";
+  if((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z") && STROKES.length && !typing){ e.preventDefault(); STROKES.pop(); STROKE_RS.pop(); strokesChanged(false); }
+});
 
 /* ============================ looks, presets, capture ============================ */
 let stageSaved = null;
@@ -1269,6 +1423,7 @@ function download(blob, name){
 const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 $("bExport").addEventListener("click", () => {
   const out = Object.assign({ tool:"arbor", version:1 }, P);
+  out._strokes = STROKES;
   if(Drive) out._drive = Drive.serialize();
   download(new Blob([JSON.stringify(out, null, 2)], { type:"application/json" }), "arbor-" + stamp() + ".json");
 });
@@ -1277,6 +1432,7 @@ $("fPreset").addEventListener("change", e => {
   const f = e.target.files[0]; if(!f) return;
   f.text().then(t => { const j = JSON.parse(t);
     for(const k in DEFAULTS) if(j[k] !== undefined) P[k] = j[k];
+    if(Array.isArray(j._strokes)){ STROKES.length = 0; STROKE_RS.length = 0; j._strokes.forEach(st => { STROKES.push(st); STROKE_RS.push(prepStroke(st)); }); P.strokeVer++; }
     if(Drive && j._drive) Drive.load(j._drive);
     syncUI(); }).catch(err => console.warn("[arbor] preset", err));
   e.target.value = "";
@@ -1324,7 +1480,7 @@ function normFrame(){
 }
 function buildNodes(){
   if(nodesCache && nodesCache.gv === genVersion) return nodesCache.f;
-  const T = TREES[0] && TREES[0].tree; if(!T || !PT) return null;
+  const T = TREES[0] && TREES[0].tree; if(!T || !PT || !T.branches.length) return null;
   const nf = normFrame(), bark = hex2lin(P.barkCol);
   let n = 0; for(const b of T.branches) n += b.pts.length;
   const f = PT.makePoints(n, "3d"); f.count = n;
@@ -1362,7 +1518,7 @@ function leafVisible(r, flower, q){ return flower ? true : clamp((q.leafAmt - r[
 function buildLeaves(){
   const key = genVersion + ":" + P.leafAmt.toFixed(2) + ":" + P.autumn.toFixed(2) + ":" + P.flowers.toFixed(2);
   if(leavesCache && leavesCache.key === key) return leavesCache.f;
-  const T = TREES[0] && TREES[0].tree; if(!T || !PT) return null;
+  const T = TREES[0] && TREES[0].tree; if(!T || !PT || !T.nLeaves) return null;
   const nf = normFrame(), L = T.leaves;
   const idx = [];
   for(let i = 0; i < T.nLeaves; i++){
@@ -1526,7 +1682,7 @@ function objText(parts){
   return L.join("\n");
 }
 function exportMesh(kind){
-  if(!TREES.length) return;
+  if(!TREES.length || !TREES[0].tree.branches.length) return;
   const parts = exportParts();
   const c = atlasCanvas();
   c.toBlob(async blob => {
@@ -1570,7 +1726,7 @@ if(window.UnlimiterDice){
   dice.mountPanel($("g-dice"));
   window.__dice = dice;
 }
-window.__arbor = { P, get TREES(){ return TREES; }, get INST(){ return INST; }, rebuild, applyLook, LOOKS, exportParts, glbBlob, atlasCanvas, objText, buildNodes, buildLeaves, setPlant, syncUI };
+window.__arbor = { setDraw, commitStroke, STROKES, P, get TREES(){ return TREES; }, get INST(){ return INST; }, rebuild, applyLook, LOOKS, exportParts, glbBlob, atlasCanvas, objText, buildNodes, buildLeaves, setPlant, syncUI };
 </script>
 </body>
 </html>

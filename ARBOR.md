@@ -53,3 +53,13 @@ A points cable into **plant** replaces that layout: one tree per point, spread a
 **Export OBJ** writes `.obj`, `arbor.mtl` and `arbor-leaf-atlas.png` (three downloads — keep them together).
 Y up, metres, no wind. Tick *Include the whole forest* to bake every tree in place.
 For Unreal: import the GLB, and use the leaf material's alpha as a masked opacity.
+
+## Draw a line
+
+Press **✎ Draw a line**, then drag on the canvas. The line (smoothed and resampled) becomes a stem and branches, tendrils and leaves grow out of it using the normal Branching and Foliage settings. The first line switches to the **Vines on a line** look (try **Neon vines** too); each further line grows after the last.
+
+- Draw on: a wall facing the camera, or the ground. Right-drag orbits while drawing, so the next line can come from another side; lines are kept in 3D.
+- Esc stops drawing, Ctrl/Cmd+Z undoes the last line, Undo / Clear buttons in the group.
+- Growing time sets how long the new growth takes; untick "Grow as soon as it's drawn" to show it fully grown.
+- Line thickness sets the stem radius; **Tendril curl** (Branching) makes the side shoots spiral.
+- Lines are saved in presets. Ports, GLB and OBJ export use the drawn tree. Forest/plant are ignored while "Grow from the drawn line" is on.
