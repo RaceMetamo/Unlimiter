@@ -178,6 +178,9 @@ const TOOLS = [
   { file:"ghost-tag.html", name:"Ghost Tag", motif:"ghosttag",
     desc:"Spray paint that behaves like spray paint. Seven caps and six paints, laid down by hand with speed, tilt and pressure, or typed as a single-line tag or an outline-and-fill throw-up that a robot hand paints stroke by stroke. Hold too close and it pools and runs; drips follow the grooves of brick, corrugated metal, roller shutters or your own normal maps, and catch on ledges. Layers, lit relief, decal export. Proof of concept for the LASALLE VR residency.",
     tags:["graffiti","spray","drips","typography","normal maps","draw"] },
+  { file:"arbor.html", name:"Arbor", motif:"arbor",
+    desc:"Trees grown from a seed. A trunk, a few branching rules and a crown shape make an oak, a pine, a willow, a rain tree or a coconut palm; leaves, blossom, autumn colour, wind, growth and falling leaves all run in the shader, so Drive and Dice can play them live. Plant a whole forest, or let a points cable say where each tree stands. Branch and leaf points go out on the Rack, and the tree exports as GLB or OBJ for Unreal.",
+    tags:["3d","procedural","trees","forest","points","glb","drive"] },
   { file:"anchor.html", name:"Anchor", motif:"anchor",
     desc:"Turns type, point clouds, images or your own drawn strokes into ordered anchor points, then stamps shapes — or characters — on every one. Anchors carry depth, so the whole thing can be orbited in 3D. Exports real vector.",
     tags:["typography","ascii","point clouds","3d","draw","svg","drive"] },
@@ -317,6 +320,35 @@ const MOTIF = {
       }
       g.strokeStyle=`hsla(${168+r*3},62%,${38+r*3}%,${0.35+r*0.04})`;
       g.lineWidth=1.1; g.stroke();
+    }
+  },
+  arbor(g,w,h,t){
+    // a tree grows from its trunk outward on a loop, sways, then lets a few leaves go
+    const loop=(t*0.16)%1, grow=Math.min(1,loop*1.5), cyc=(t*0.5);
+    const seg=(x,y,a,len,d,age)=>{
+      if(d===0||len<1.5) return;
+      const born=(7-d)/7; if(grow<born*0.85) return;
+      const k=Math.min(1,(grow-born*0.85)/0.18);
+      const sw=Math.sin(cyc*2.4+d*0.8)*0.045*(7-d)/7;
+      const x2=x+Math.cos(a+sw)*len*k, y2=y+Math.sin(a+sw)*len*k;
+      g.strokeStyle=`hsl(${28+(7-d)*3},34%,${27+(7-d)*4}%)`; g.lineWidth=Math.max(0.7,d*0.95); g.lineCap="round";
+      g.beginPath(); g.moveTo(x,y); g.lineTo(x2,y2); g.stroke();
+      if(d<=2&&k>0.9){
+        for(let i=0;i<2;i++){
+          const hs=hash(Math.round(x*3)+i,Math.round(y*3)+d);
+          g.fillStyle=`hsla(${96+hs*40},52%,${36+hs*20}%,0.88)`;
+          g.beginPath(); g.ellipse(x2+(hs-0.5)*7,y2+(i?4:-3),3.2+hs*2,2+hs*1.4,hs*3,0,TAU); g.fill();
+        }
+      }
+      seg(x2,y2,a-0.40-0.06*Math.sin(d),len*0.73,d-1,age);
+      seg(x2,y2,a+0.37+0.06*Math.cos(d),len*0.76,d-1,age);
+    };
+    g.strokeStyle="rgba(127,209,192,0.18)"; g.lineWidth=1; g.beginPath(); g.moveTo(w*0.18,h*0.93); g.lineTo(w*0.82,h*0.93); g.stroke();
+    seg(w/2,h*0.93,-Math.PI/2,h*0.25,7,0);
+    for(let i=0;i<5;i++){
+      const ph=(t*0.35+i*0.2)%1, x=w*(0.3+0.4*hash(i,5))+Math.sin(ph*6+i)*10+ph*24, y=h*(0.3+0.6*ph);
+      g.fillStyle=`hsla(${28+i*8},70%,52%,${0.8*(1-ph)})`; g.save(); g.translate(x,y); g.rotate(ph*7+i);
+      g.beginPath(); g.ellipse(0,0,3.2,1.8,0,0,TAU); g.fill(); g.restore();
     }
   },
   lattice(g,w,h,t){

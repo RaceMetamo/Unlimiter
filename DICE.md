@@ -14,6 +14,7 @@ the tool's preset save keeps whatever you land on, and any Drive modulation stil
 | relief | yes | draw as, colour from |
 | sediment | yes | colour from, blending, draw, shape, rotation — a finished painting restarts when dice moves something |
 | anchor | yes | shape, rotation, colour from, size varies by, blending, draw — static renders redraw while values move |
+| arbor | yes | crown shape, leaf shape, bark — plus the tree's shape (height, girth, angles, counts…) as opt-in ticks, since each roll regrows the tree |
 | flow-weave | yes | — |
 | melted-world | yes | — |
 | flow-field-plotter | yes | — (no Drive, so no beat sync) |

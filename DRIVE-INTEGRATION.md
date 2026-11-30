@@ -23,6 +23,7 @@ tenth tool works like the first.
 | time-cube | — | still on `modulation.js` — port with the adapter shim |
 | worldseed | — | its own inline 3-slot modulation system (`applyMods` → `MP`), not `modulation.js` |
 | galaxy (Starfold) | yes | only `live` schema entries are registered; shape, counts and seeds rebuild the galaxy and stay out |
+| arbor | yes | structural parameters (seed, heights, angles, counts, leaf placement, forest) regrow the tree and are kept out of the matrix; wind, grow, autumn, leaf amount, flowers, falling leaves, light and camera are uniforms and all modulate |
 | phylo-lsystem | — | no modulation; its own mic envelope; script is one IIFE, so a host can't reach it |
 | tbg-facade | — | no modulation; its own mic envelope; script is one IIFE |
 
