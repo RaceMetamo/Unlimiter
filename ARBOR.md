@@ -71,3 +71,7 @@ Bark, leaves and flowers are separate materials. Each has its base colour plus *
 ## Touch & rustle
 
 Tap/click a branch, trunk or leaf: a wave of rustle runs outward from that point and nearby leaves let go, tumble down, lie on the ground, fade and grow back. Dragging still orbits; a tap is a press under ~0.6 s that barely moves. Controls: **Rustle strength**, **Leaves shaken off**, **Reach**, a **Shake the whole tree** button, and an on/off tick. Up to 8 touches overlap. Double-click on empty space still resets the view.
+
+## Birds
+
+Low-poly birds fly in from beyond the tree, slow down, flare their wings and land on real branches (outer crown, gentle slopes, grown twigs only). They sit for a while, then take off and fly away; the next one comes in. Perched birds ride the same wind sway and rustle as the twig, and a tap near a bird scares it off (or press **Scatter the birds**). Controls: **Birds** (0–40), **Bird size**, **Flight speed**, **Time on a branch**, **Colours** — Mixed species, One colour, Rainbow (animated, uses the Materials speed/bands), Random bright — and **Bird glow**. Birds are not included in GLB/OBJ export or ports.

@@ -131,6 +131,10 @@
       <div class="body" id="g-touch"></div>
     </details>
     <details class="group" open>
+      <summary>Birds<span class="chev"></span></summary>
+      <div class="body" id="g-birds"></div>
+    </details>
+    <details class="group" open>
       <summary>Growth, wind &amp; falling leaves<span class="chev"></span></summary>
       <div class="body" id="g-wind"></div>
     </details>
@@ -224,6 +228,7 @@ const DEFAULTS = {
   seed:7,
   // drawn line
   rbSpeed:0.15, rbScale:1, rbPattern:0, rbSat:0.85, barkRb:0, barkGlow:0, barkShine:0, leafRb:0, leafShine:0, flowerRb:0, flowerGlow:0,
+  birds:6, birdSize:1, birdSpeed:1, birdStay:9, birdColMode:0, birdCol:"#e8553a", birdGlow:0,
   touch:1, rustle:1, shed:0.6, touchRadius:1,
   fromLine:0, lineR:0.06, curl:0, drawPlane:"wall", growOnDraw:1, growSecs:8, strokeVer:0,
   // trunk (struct)
@@ -256,7 +261,7 @@ const STRUCT = new Set(["seed","fromLine","lineR","curl","strokeVer","height","t
   "leafDepth","leafCount","leafPlace","leafSpan","leafAngle","leafPair","leafDroop","leafRoll","detail","treeCount","spread","scaleVar","variants"]);
 const STRUCT_LIST = [...STRUCT];
 /* a look sets the tree and how it is dressed — never the seed, the camera or the stage */
-const KEEP_KEYS = new Set(["seed","touch","rustle","shed","touchRadius","fromLine","growOnDraw","growSecs","drawPlane","strokeVer","yaw","pitch","zoom","fov","camY","spin","bgMode","skyTop","skyBot","ground","groundCol","fog","sunAz","sunEl","ambient","exposure","res",
+const KEEP_KEYS = new Set(["seed","birds","birdSize","birdSpeed","birdStay","birdColMode","birdCol","birdGlow","touch","rustle","shed","touchRadius","fromLine","growOnDraw","growSecs","drawPlane","strokeVer","yaw","pitch","zoom","fov","camY","spin","bgMode","skyTop","skyBot","ground","groundCol","fog","sunAz","sunEl","ambient","exposure","res",
   "treeCount","spread","scaleVar","variants","detail","grow","wind","windSpeed","windDir","gust","flutter"]);
 const LOOKS = {
   "Oak": {},
@@ -322,7 +327,7 @@ const Drive = (window.UnlimiterDrive)
   ? UnlimiterDrive.create({ onChange:() => {}, getOutputCanvas:() => cv })
   : null;
 let GRP = "";
-const NOMOD = new Set(["growSecs"]);
+const NOMOD = new Set(["growSecs", "birds"]);
 function registerMod(key, label, min, max){
   if(!Drive || STRUCT.has(key) || NOMOD.has(key)) return;            // structural = regrows the tree: never modulated
   Drive.registerTarget(key, GRP ? GRP + " — " + label : label, min, max);
@@ -497,6 +502,18 @@ slider(gTch, "touchRadius", "Reach", 0.3, 3, 0.01, "×");
 buttons(gTch, [["bShake", "Shake the whole tree"]]);
 note(gTch, "Tap or click a branch, leaf or trunk: the branches around it rustle, a wave runs through the tree, and leaves near it let go and drift down. They grow back after a while. Dragging still orbits.");
 
+GRP = "Birds";
+const gBd = $("g-birds");
+slider(gBd, "birds", "Birds", 0, 40, 1, "");
+slider(gBd, "birdSize", "Bird size", 0.4, 3, 0.01, "×");
+slider(gBd, "birdSpeed", "Flight speed", 0.3, 2.5, 0.01, "×");
+slider(gBd, "birdStay", "Time on a branch", 2, 40, 0.5, " s");
+select(gBd, "birdColMode", "Colours", [[0, "Mixed species"], [1, "One colour"], [2, "Rainbow (animated)"], [3, "Random bright"]]);
+colorPick(gBd, "birdCol", "Bird colour");
+slider(gBd, "birdGlow", "Bird glow", 0, 1.5, 0.01, "");
+buttons(gBd, [["bScatter", "Scatter the birds"]]);
+note(gBd, "Birds fly in from beyond the tree, slow down, flare their wings and land on real branches; they sit a while, then fly off and others come in. They ride the wind with the branch, and a tap near a bird scares it off. The rainbow colours use the Materials speed and bands.");
+
 GRP = "Growth & wind";
 const gW = $("g-wind");
 slider(gW, "grow", "Grow", 0, 1, 0.001, "");
@@ -564,6 +581,7 @@ function vis(){
   show("leafPair", P.leafPlace === "along");
   show("flowerSize", P.flowers > 0);
   show("shed", !!P.touch); show("rustle", !!P.touch); show("touchRadius", !!P.touch); show("bShake", !!P.touch);
+  show("birdCol", P.birdColMode == 1);
   show("treeCount", !P.fromLine); show("growSecs", !!P.growOnDraw);
   const forest = P.treeCount > 1 && !P.fromLine;
   ["spread", "scaleVar", "variants"].forEach(k => show(k, forest || rackPlant));
@@ -1262,6 +1280,7 @@ function rebuild(){
   if(!drawMode) viewInfo = sceneInfo;
   buildGround(Math.max(40, (far + T0.R) * 1.8));
   nodesCache = null; leavesCache = null;
+  buildPerches();
   genMs = performance.now() - t0; gens++; genVersion++; lastGenAt = performance.now();
 }
 function structSig(){ return STRUCT_LIST.map(k => P[k]).join("|") + "|" + (rackPlant ? plantVer : "-"); }
@@ -1381,6 +1400,8 @@ function render(q, time){
     gl.bindVertexArray(t.bvao); gl.drawElements(gl.TRIANGLES, t.nIdx, gl.UNSIGNED_INT, 0);
   }
 
+  drawBirds(q, cam, time, VP);
+
   // leaves — alpha to coverage gives clean edges without sorting
   gl.useProgram(PLF.p); setCommon(PLF, q, cam, time);
   gl.uniformMatrix4fv(PLF.u.uVP, false, VP);
@@ -1436,6 +1457,7 @@ function frame(now){
     if(u >= 1) growAnim = null;
   }
   Q = Drive ? Drive.resolve(P) : P;
+  stepBirds(dt);
   autoYaw += (Q.spin || 0) * dt;
   render(Q, (now - T0) / 1000);
   if(now - statusAt > 500){ statusAt = now; status(); }
@@ -1463,6 +1485,224 @@ function resetView(){ viewInfo = sceneInfo; P.yaw = DEFAULTS.yaw; P.pitch = DEFA
 cv.addEventListener("dblclick", e => { if(!(P.touch && hitTree(e))) resetView(); });
 $("bView").addEventListener("click", resetView);
 $("bRoll").addEventListener("click", () => { P.seed = 1 + Math.floor(Math.random() * 9999); bound.seed(); });
+
+/* ============================ birds ============================
+   Low-poly birds, one instanced mesh. Their paths are worked out on the CPU (cubic Béziers:
+   fly in, flare, land / take off, fly out); the wings flap in the vertex shader. Perches are
+   real points on the branches, so birds ride the same wind sway as the twig they sit on.   */
+const VS_BIRD = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in float aPart; layout(location=3) in vec2 aWing;
+layout(location=4) in vec3 aIPos; layout(location=5) in vec3 aFwd; layout(location=6) in vec3 aCol;
+layout(location=7) in vec4 aA;   // flap phase, flap amount, scale, bank
+layout(location=8) in vec4 aB;   // flare, perched, rainbow, sway weight
+layout(location=9) in vec2 aC;   // branch flex, sway phase
+uniform mat4 uVP;
+${GLSL_COMMON}
+out vec3 vN, vNm, vWorld, vCol; out float vPart, vRb, vSpan, vKey;
+void main(){
+  vec3 p = aPos, nm = aNor;
+  float amp = aA.y, t = uTime;
+  if(aPart > 3.5 && aPart < 4.5){
+    float side = aWing.y, sp = aWing.x;
+    vec3 root = vec3(side * 0.18, 0.40, 0.0), v = p - root;
+    float ax = abs(v.x) * mix(0.22, 1.0, amp);
+    float flap = amp * (0.85 * sin(aA.x) + 0.35 * sp * sin(aA.x - 0.9)) - (1.0 - amp) * 0.55;
+    p = root + vec3(side * ax * cos(flap), ax * sin(flap), v.z);
+    nm = vec3(-side * sin(flap), cos(flap), 0.0);
+  }
+  if(aB.y > 0.5){
+    if(aPart > 0.5 && aPart < 2.5 || aPart > 4.5){ p.y += 0.02 * sin(t * 3.1 + aA.x * 7.0); p.z += 0.025 * sin(t * 1.7 + aA.x * 3.0); }
+    if(aPart > 2.5 && aPart < 3.5) p.x += 0.05 * sin(t * 2.3 + aA.x * 5.0) * (0.5 - p.z);
+  }
+  vec3 f = normalize(aFwd);
+  vec3 up0 = abs(f.y) > 0.97 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+  vec3 r = normalize(cross(up0, f)), u = cross(f, r);
+  float cf = cos(aB.x * 0.7), sf = sin(aB.x * 0.7);
+  vec3 f2 = f * cf + u * sf, u2 = u * cf - f * sf;
+  float cb = cos(aA.w), sb = sin(aA.w);
+  vec3 r3 = r * cb + u2 * sb, u3 = u2 * cb - r * sb;
+  mat3 M = mat3(r3, u3, f2);
+  vec3 wp = aIPos + M * (p * aA.z);
+  wp += sway(aIPos, aC.x, aC.y) * aB.w;
+  vN = M * nm; vNm = nm; vWorld = wp; vCol = aCol; vPart = aPart; vRb = aB.z; vSpan = aWing.x; vKey = aCol.x;
+  gl_Position = uVP * vec4(wp, 1.0);
+}`;
+const FS_BIRD = `#version 300 es
+precision highp float;
+in vec3 vN, vNm, vWorld, vCol; in float vPart, vRb, vSpan, vKey;
+uniform float uBGlow;
+${GLSL_COMMON}
+out vec4 o;
+void main(){
+  vec3 N = normalize(vN); if(!gl_FrontFacing) N = -N;
+  int pt = int(vPart + 0.5);
+  vec3 bc = mix(vCol, rainbow(vKey), vRb), wc = mix(vCol * 0.55, rainbow(vKey + 0.33), vRb);
+  vec3 tc = mix(vCol * 0.45, rainbow(vKey + 0.66), vRb), hc = mix(vCol * 1.1, rainbow(vKey + 0.15), vRb);
+  vec3 base;
+  if(pt == 0){ float belly = smoothstep(0.1, -0.5, vNm.y); base = mix(bc, mix(bc, vec3(0.85), 0.55), belly); }
+  else if(pt == 1) base = hc;
+  else if(pt == 2) base = vec3(0.95, 0.55, 0.1);
+  else if(pt == 3) base = tc;
+  else if(pt == 4) base = wc * (0.85 + 0.3 * step(0.5, fract(vSpan * 5.0)));
+  else base = vec3(0.012);
+  vec3 c = lightIt(base, N, 1.0, vWorld, 0.15) + base * uBGlow;
+  o = vec4(tone(c), 1.0);
+}`;
+const PBIRD = program(VS_BIRD, FS_BIRD);
+const BIRD = (() => {
+  const V = [], I = [];
+  const add = (p, n, part, t, side) => { V.push(p[0], p[1], p[2], n[0], n[1], n[2], part, t || 0, side || 0); return V.length / 9 - 1; };
+  const sphere = (cx, cy, cz, rx, ry, rz, part, nu = 12, nv = 8) => {
+    const base = V.length / 9;
+    for(let j = 0; j <= nv; j++){ const th = j / nv * Math.PI; for(let i = 0; i <= nu; i++){ const ph = i / nu * TAU;
+      const x = Math.sin(th) * Math.cos(ph), y = Math.cos(th), z = Math.sin(th) * Math.sin(ph);
+      add([cx + x * rx, cy + y * ry, cz + z * rz], vnorm([x / rx, y / ry, z / rz]), part); } }
+    for(let j = 0; j < nv; j++) for(let i = 0; i < nu; i++){ const a = base + j * (nu + 1) + i, b = a + nu + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
+  };
+  sphere(0, 0.26, 0, 0.24, 0.22, 0.44, 0);
+  sphere(0, 0.42, 0.40, 0.17, 0.17, 0.17, 1);
+  sphere(0, 0.40, 0.60, 0.05, 0.045, 0.11, 2, 8, 6);
+  sphere(0.115, 0.45, 0.50, 0.028, 0.028, 0.028, 5, 6, 4); sphere(-0.115, 0.45, 0.50, 0.028, 0.028, 0.028, 5, 6, 4);
+  { const a = add([-0.06, 0.27, -0.36], [0, 1, 0], 3), b = add([0.06, 0.27, -0.36], [0, 1, 0], 3), c = add([-0.17, 0.25, -0.82], [0, 1, 0], 3), d = add([0.17, 0.25, -0.82], [0, 1, 0], 3); I.push(a, b, c, c, b, d); }
+  const st = [[0.18, 0.18, -0.20, 0], [0.58, 0.12, -0.30, 0.5], [1.0, -0.06, -0.32, 1]];
+  for(const side of [-1, 1]){
+    const base = V.length / 9;
+    for(const [x, zl, zt, t] of st){ add([side * x, 0.40, zl], [0, 1, 0], 4, t, side); add([side * x, 0.40, zt], [0, 1, 0], 4, t, side); }
+    for(let k = 0; k < 2; k++){ const a = base + 2 * k; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+  }
+  return { v:new Float32Array(V), i:new Uint16Array(I) };
+})();
+const BIRD_STRIDE = 19;
+const birdVAO = gl.createVertexArray(), birdVB = gl.createBuffer(), birdIB = gl.createBuffer(), birdInst = gl.createBuffer();
+gl.bindVertexArray(birdVAO);
+gl.bindBuffer(gl.ARRAY_BUFFER, birdVB); gl.bufferData(gl.ARRAY_BUFFER, BIRD.v, gl.STATIC_DRAW);
+[[0, 3, 0], [1, 3, 12], [2, 1, 24], [3, 2, 28]].forEach(([l, n, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 36, o); });
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, birdIB); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, BIRD.i, gl.STATIC_DRAW);
+gl.bindBuffer(gl.ARRAY_BUFFER, birdInst);
+[[4, 3, 0], [5, 3, 3], [6, 3, 6], [7, 4, 9], [8, 4, 13], [9, 2, 17]].forEach(([l, n, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, BIRD_STRIDE * 4, o * 4); gl.vertexAttribDivisor(l, 1); });
+gl.bindVertexArray(null);
+
+const BIRDS = []; let PERCHES = [], BIRD_N = 0, BIRD_DATA = new Float32Array(0);
+const BIRD_PAL = ["#d9532a", "#3a6fd8", "#f2cf2b", "#d9608f", "#3fb24a", "#e8e6e0", "#2a2a32", "#7a4fd0"].map(hex2lin);
+function hsv2lin(h, s, v){ const c = [0, 4, 2].map(o => { const k = Math.abs(((h * 6 + o) % 6) - 3) - 1; return v * (1 - s + s * clamp(k, 0, 1)); }); return c.map(x => Math.pow(x, 2.2)); }
+function buildPerches(){
+  const cand = [];
+  for(const inst of INST){
+    const tr = TREES[inst.v % TREES.length].tree, sc = inst.scale, c = Math.cos(inst.rot), sn = Math.sin(inst.rot);
+    const W = q => [(q.x * c + q.z * sn) * sc + inst.x, q.y * sc, (-q.x * sn + q.z * c) * sc + inst.z];
+    for(const br of tr.branches){
+      if(!P.fromLine && br.level < 1) continue;
+      const pts = br.pts;
+      for(let i = 1; i < pts.length - 1; i++){
+        const p = pts[i], r = p.r * sc;
+        if(r < 0.012 || r > 0.3) continue;
+        if(!P.fromLine && p.y * sc < sceneInfo.H * 0.22) continue;
+        const A = W(pts[i - 1]), B = W(pts[i + 1]), Pw = W(p);
+        const tx = B[0] - A[0], ty = B[1] - A[1], tz = B[2] - A[2];
+        if(ty * ty > 0.5 * (tx * tx + ty * ty + tz * tz)) continue;          // too steep to stand on
+        cand.push({ p:[Pw[0], Pw[1] + r * 0.9, Pw[2]], flex:Math.pow(p.d / tr.maxD, 1.35), ph:br.phase + p.d * 0.3 + inst.x * 0.37 });
+      }
+    }
+  }
+  // prefer the outer part of the crown, where a bird can actually be seen
+  const rad = c => Math.hypot(c.p[0], c.p[2]);
+  const rs = cand.map(rad).sort((a, b) => a - b), cut = rs.length ? rs[Math.floor(rs.length * 0.55)] : 0;
+  const outer = cand.filter(c => rad(c) >= cut);
+  const step = Math.max(1, Math.ceil(outer.length / 5000));
+  PERCHES = outer.filter((_, i) => i % step === 0);
+  for(const b of BIRDS){ b.st = 0; b.t = Math.random() * 2; b.perch = null; }
+}
+const bez = (a, b, c, d, u) => { const v = 1 - u, w0 = v * v * v, w1 = 3 * v * v * u, w2 = 3 * v * u * u, w3 = u * u * u; return [0, 1, 2].map(k => w0 * a[k] + w1 * b[k] + w2 * c[k] + w3 * d[k]); };
+const bezT = (a, b, c, d, u) => { const v = 1 - u; return vnorm([0, 1, 2].map(k => 3 * v * v * (b[k] - a[k]) + 6 * v * u * (c[k] - b[k]) + 3 * u * u * (d[k] - c[k]))); };
+const birdSpeed = () => (0.5 * sceneInfo.H + 2) * P.birdSpeed;
+function startEnter(b){
+  let pick = null;
+  for(let k = 0; k < 16 && !pick; k++){
+    const c = PERCHES[Math.floor(Math.random() * PERCHES.length)];
+    if(BIRDS.every(o => o === b || !o.perch || (o.st === 0) || Math.hypot(o.perch.p[0] - c.p[0], o.perch.p[1] - c.p[1], o.perch.p[2] - c.p[2]) > 0.9 * P.birdSize)) pick = c;
+  }
+  if(!pick){ b.t = 1; return; }
+  const H = sceneInfo.H, a = Math.random() * TAU, dist = H * (1.2 + Math.random() * 0.8) + 4;
+  const D = pick.p, A = [D[0] + Math.cos(a) * dist, Math.max(1.5, D[1]) + H * (0.1 + Math.random() * 0.5), D[2] + Math.sin(a) * dist];
+  const d = Math.hypot(A[0] - D[0], A[1] - D[1], A[2] - D[2]);
+  b.perch = pick; b.A = A; b.D = D;
+  b.B = [A[0] + (D[0] - A[0]) * 0.35, A[1] + (D[1] - A[1]) * 0.3 + H * 0.06, A[2] + (D[2] - A[2]) * 0.35];
+  b.C = [D[0] + (A[0] - D[0]) * 0.25, D[1] + d * 0.12, D[2] + (A[2] - D[2]) * 0.25];
+  const fx = D[0] - b.C[0], fz = D[2] - b.C[2], fl = Math.hypot(fx, fz) || 1; b.face = [fx / fl, fz / fl];
+  b.dur = Math.max(1.4, 1.35 * d / birdSpeed()); b.t = 0; b.st = 1;
+}
+function startLeave(b){
+  const H = sceneInfo.H, A = b.perch.p, dl = Math.hypot(A[0], A[2]) || 1, a = Math.atan2(A[2], A[0]) + (Math.random() - 0.5) * 1.6;
+  const dist = H * 1.3 + 6, dx = Math.cos(a), dz = Math.sin(a);
+  const F = [A[0] + dx * dist, A[1] + H * (0.2 + 0.6 * Math.random()) + dist * 0.15, A[2] + dz * dist];
+  b.A = A; b.B = [A[0] + dx * dist * 0.12, A[1] + dist * 0.2 + 0.5, A[2] + dz * dist * 0.12];
+  b.C = [A[0] + (F[0] - A[0]) * 0.6, A[1] + (F[1] - A[1]) * 0.6 + dist * 0.08, A[2] + (F[2] - A[2]) * 0.6]; b.D = F;
+  b.dur = Math.max(1.5, 1.3 * dist / birdSpeed()); b.t = 0; b.st = 3;
+}
+function scareNear(p, rad){
+  for(const b of BIRDS) if(b.st === 2 && b.scare < 0 && Math.hypot(b.perch.p[0] - p[0], b.perch.p[1] - p[1], b.perch.p[2] - p[2]) < rad) b.scare = Math.random() * 0.35;
+}
+function stepBirds(dt){
+  const n = P.birds | 0;
+  while(BIRDS.length < n) BIRDS.push({ st:0, t:Math.random() * 2, perch:null, scare:-1, phase:Math.random() * TAU, amp:1, vis:0, pos:[0, 0, 0], fwd:[0, 0, 1], bank:0, flare:0, seed:Math.random(), pal:Math.floor(Math.random() * 8), hue:Math.random(), shade:0.85 + Math.random() * 0.3, face:[0, 1] });
+  BIRDS.length = n;
+  const ready = PERCHES.length > 0 && P.grow > 0.95, len = 0.085 * sceneInfo.H * P.birdSize;
+  if(BIRD_DATA.length < n * BIRD_STRIDE) BIRD_DATA = new Float32Array(n * BIRD_STRIDE);
+  BIRD_N = n;
+  BIRDS.forEach((b, i) => {
+    if(!ready && b.st !== 0){ b.st = 0; b.t = 1; b.vis = 0; }
+    let sw = 0, idle = 0;
+    if(b.st === 0){ b.vis = 0; b.t -= dt; if(b.t <= 0 && ready) startEnter(b); }
+    else if(b.st === 1){
+      b.t += dt; const w = Math.min(1, b.t / b.dur), u = 1 - Math.pow(1 - w, 1.8);
+      b.pos = bez(b.A, b.B, b.C, b.D, u);
+      const tg = bezT(b.A, b.B, b.C, b.D, clamp(u, 0.002, 0.998)), tg2 = bezT(b.A, b.B, b.C, b.D, clamp(u + 0.03, 0.002, 0.998));
+      const k = smooth(0.7, 1, w), fl = Math.hypot(b.face[0], b.face[1]);
+      b.fwd = vnorm([lerp(tg[0], b.face[0], k), lerp(tg[1], 0, k), lerp(tg[2], b.face[1], k)]);
+      b.bank = -clamp((tg[2] * tg2[0] - tg[0] * tg2[2]) * 10, -0.7, 0.7) * (1 - k);
+      b.flare = smooth(0.72, 1, w); b.amp = 1; b.vis = smooth(0, 0.15, w); sw = smooth(0.85, 1, w);
+      b.phase += dt * TAU * (9 + 6 * b.flare);
+      if(w >= 1){ b.st = 2; b.t = P.birdStay * (0.5 + Math.random()); b.scare = -1; b.pos = b.D.slice(); }
+    } else if(b.st === 2){
+      idle = 1; sw = 1; b.vis = 1; b.pos = b.perch.p; b.fwd = [b.face[0], 0, b.face[1]]; b.bank = 0; b.flare = Math.max(0, b.flare - dt * 3);
+      b.amp = Math.max(0, b.amp - dt * 2.5); b.phase += dt * TAU * 9 * b.amp;
+      b.t -= dt;
+      if(b.scare >= 0){ b.scare -= dt; if(b.scare <= 0) startLeave(b); }
+      else if(b.t <= 0) startLeave(b);
+    } else {
+      b.t += dt; const w = Math.min(1, b.t / b.dur), u = Math.pow(w, 1.5);
+      b.pos = bez(b.A, b.B, b.C, b.D, u);
+      const tg = bezT(b.A, b.B, b.C, b.D, clamp(u, 0.002, 0.998)), tg2 = bezT(b.A, b.B, b.C, b.D, clamp(u + 0.03, 0.002, 0.998)), k = smooth(0, 0.2, w);
+      b.fwd = vnorm([lerp(b.face[0], tg[0], k), lerp(0, tg[1], k), lerp(b.face[1], tg[2], k)]);
+      b.bank = -clamp((tg[2] * tg2[0] - tg[0] * tg2[2]) * 10, -0.7, 0.7) * k; b.flare = 0;
+      b.amp = Math.min(1, b.amp + dt * 8); b.vis = 1 - smooth(0.8, 1, w); sw = 1 - smooth(0, 0.1, w);
+      b.phase += dt * TAU * 10;
+      if(w >= 1){ b.st = 0; b.t = 0.3 + Math.random() * 2.5; b.perch = null; b.vis = 0; }
+    }
+    // colour
+    const m = P.birdColMode | 0; let col, rb = 0;
+    if(m === 2){ col = [b.seed, 0, 0]; rb = 1; }
+    else if(m === 1) col = hex2lin(P.birdCol).map(x => x * b.shade);
+    else if(m === 3) col = hsv2lin(b.hue, 0.78, 0.95);
+    else col = BIRD_PAL[b.pal];
+    const o = i * BIRD_STRIDE, D = BIRD_DATA, pr = b.perch;
+    D[o] = b.pos[0]; D[o + 1] = b.pos[1]; D[o + 2] = b.pos[2]; D[o + 3] = b.fwd[0]; D[o + 4] = b.fwd[1]; D[o + 5] = b.fwd[2];
+    D[o + 6] = col[0]; D[o + 7] = col[1]; D[o + 8] = col[2];
+    D[o + 9] = b.phase; D[o + 10] = b.amp; D[o + 11] = len * b.vis; D[o + 12] = b.bank;
+    D[o + 13] = b.flare; D[o + 14] = idle; D[o + 15] = rb; D[o + 16] = sw;
+    D[o + 17] = pr ? pr.flex : 0; D[o + 18] = pr ? pr.ph : 0;
+  });
+}
+function drawBirds(q, cam, time, VP){
+  if(!BIRD_N) return;
+  gl.useProgram(PBIRD.p); setCommon(PBIRD, q, cam, time);
+  gl.uniformMatrix4fv(PBIRD.u.uVP, false, VP); gl.uniform1f(PBIRD.u.uBGlow, q.birdGlow);
+  gl.bindVertexArray(birdVAO); gl.bindBuffer(gl.ARRAY_BUFFER, birdInst);
+  gl.bufferData(gl.ARRAY_BUFFER, BIRD_DATA.subarray(0, BIRD_N * BIRD_STRIDE), gl.DYNAMIC_DRAW);
+  gl.drawElementsInstanced(gl.TRIANGLES, BIRD.i.length, gl.UNSIGNED_SHORT, 0, BIRD_N);
+}
+$("bScatter").addEventListener("click", () => BIRDS.forEach(b => { if(b.st === 2) b.scare = Math.random() * 0.6; }));
 
 /* ============================ touching the tree ============================
    A tap casts the pointer ray into the tree itself (branch segments as capsules, leaves as
@@ -1524,6 +1764,7 @@ function hitTree(e, pxTol){
   return best;
 }
 function addTouch(p, dir, strength){
+  scareNear(p, shakeRadius(Q) * 1.2);
   const i = shNext; shNext = (shNext + 1) % 8;
   SH_A[i * 4] = p[0]; SH_A[i * 4 + 1] = p[1]; SH_A[i * 4 + 2] = p[2]; SH_A[i * 4 + 3] = curTime;
   SH_B[i * 4] = dir[0]; SH_B[i * 4 + 1] = dir[1]; SH_B[i * 4 + 2] = strength; SH_B[i * 4 + 3] = 0;
@@ -1941,7 +2182,7 @@ if(window.UnlimiterDice){
   dice.mountPanel($("g-dice"));
   window.__dice = dice;
 }
-window.__arbor = { hitTree, touchAt, addTouch, shakeAll, SH_A, SH_B, setDraw, commitStroke, STROKES, P, get TREES(){ return TREES; }, get INST(){ return INST; }, rebuild, applyLook, LOOKS, exportParts, glbBlob, atlasCanvas, objText, buildNodes, buildLeaves, setPlant, syncUI };
+window.__arbor = { BIRDS, stepBirds, hitTree, touchAt, addTouch, shakeAll, SH_A, SH_B, setDraw, commitStroke, STROKES, P, get TREES(){ return TREES; }, get INST(){ return INST; }, rebuild, applyLook, LOOKS, exportParts, glbBlob, atlasCanvas, objText, buildNodes, buildLeaves, setPlant, syncUI };
 </script>
 </body>
 </html>
