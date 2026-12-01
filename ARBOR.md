@@ -63,3 +63,11 @@ Press **✎ Draw a line**, then drag on the canvas. The line (smoothed and resam
 - Growing time sets how long the new growth takes; untick "Grow as soon as it's drawn" to show it fully grown.
 - Line thickness sets the stem radius; **Tendril curl** (Branching) makes the side shoots spiral.
 - Lines are saved in presets. Ports, GLB and OBJ export use the drawn tree. Forest/plant are ignored while "Grow from the drawn line" is on.
+
+## Materials & rainbow
+
+Bark, leaves and flowers are separate materials. Each has its base colour plus **rainbow** (mix 0–1), **glow** and **shine** sliders (bark: rainbow/glow/shine, leaves: rainbow/shine plus the existing Glow, flowers: rainbow/glow). The rainbow is animated: **Rainbow speed** (cycles/s, negative runs it backwards), **Rainbow bands**, **saturation**, and **Rainbow runs** — up the tree, out along the branches, spiralling round, or random per leaf. Each part sits at its own point on the spectrum. All sliders are Drive/Dice targets. Try the **Rainbow tree** look. (Exports bake the base colours, not the animated rainbow.)
+
+## Touch & rustle
+
+Tap/click a branch, trunk or leaf: a wave of rustle runs outward from that point and nearby leaves let go, tumble down, lie on the ground, fade and grow back. Dragging still orbits; a tap is a press under ~0.6 s that barely moves. Controls: **Rustle strength**, **Leaves shaken off**, **Reach**, a **Shake the whole tree** button, and an on/off tick. Up to 8 touches overlap. Double-click on empty space still resets the view.

@@ -123,6 +123,14 @@
       <div class="body" id="g-bark"></div>
     </details>
     <details class="group" open>
+      <summary>Materials &amp; rainbow<span class="chev"></span></summary>
+      <div class="body" id="g-mat"></div>
+    </details>
+    <details class="group" open>
+      <summary>Touch &amp; rustle<span class="chev"></span></summary>
+      <div class="body" id="g-touch"></div>
+    </details>
+    <details class="group" open>
       <summary>Growth, wind &amp; falling leaves<span class="chev"></span></summary>
       <div class="body" id="g-wind"></div>
     </details>
@@ -215,6 +223,8 @@ const DEFAULTS = {
   // seed & planting
   seed:7,
   // drawn line
+  rbSpeed:0.15, rbScale:1, rbPattern:0, rbSat:0.85, barkRb:0, barkGlow:0, barkShine:0, leafRb:0, leafShine:0, flowerRb:0, flowerGlow:0,
+  touch:1, rustle:1, shed:0.6, touchRadius:1,
   fromLine:0, lineR:0.06, curl:0, drawPlane:"wall", growOnDraw:1, growSecs:8, strokeVer:0,
   // trunk (struct)
   height:8, trunkR:0.30, taper:0.78, trunkBend:0.35, lean:0, flare:0.6, buttress:0.15,
@@ -246,7 +256,7 @@ const STRUCT = new Set(["seed","fromLine","lineR","curl","strokeVer","height","t
   "leafDepth","leafCount","leafPlace","leafSpan","leafAngle","leafPair","leafDroop","leafRoll","detail","treeCount","spread","scaleVar","variants"]);
 const STRUCT_LIST = [...STRUCT];
 /* a look sets the tree and how it is dressed — never the seed, the camera or the stage */
-const KEEP_KEYS = new Set(["seed","fromLine","growOnDraw","growSecs","drawPlane","strokeVer","yaw","pitch","zoom","fov","camY","spin","bgMode","skyTop","skyBot","ground","groundCol","fog","sunAz","sunEl","ambient","exposure","res",
+const KEEP_KEYS = new Set(["seed","touch","rustle","shed","touchRadius","fromLine","growOnDraw","growSecs","drawPlane","strokeVer","yaw","pitch","zoom","fov","camY","spin","bgMode","skyTop","skyBot","ground","groundCol","fog","sunAz","sunEl","ambient","exposure","res",
   "treeCount","spread","scaleVar","variants","detail","grow","wind","windSpeed","windDir","gust","flutter"]);
 const LOOKS = {
   "Oak": {},
@@ -296,6 +306,9 @@ const LOOKS = {
 LOOKS["Vines on a line"] = { levels:3, nBranch:26, nSub:4, bareBase:0, crown:"cylindrical", angle:72, angleVar:0.5, subAngle:58, lenRatio:0.5, subLen:0.78, radRatio:0.42,
   gravity:0.7, curve:0.9, curl:0.85, taper:0.3, lineR:0.06, leafDepth:1, leafCount:9, leafPlace:"along", leafSpan:0.9, leafAngle:60, leafPair:1, leafDroop:0.5, leafRoll:0.4,
   leafShape:1, leafSize:0.2, leafAspect:0.75, leafCol:"#3f8a3a", leafCol2:"#c9a03a", leafVar:0.4, barkStyle:1, barkCol:"#4b3a2a", barkVar:0.4 };
+LOOKS["Rainbow tree"] = { levels:3, nBranch:16, nSub:5, crown:"spherical", leafShape:1, leafSize:0.34, leafAspect:0.7, leafAmt:1, leafVar:0.2, glow:0.35, translucency:0.8,
+  leafRb:1, barkRb:0.9, barkGlow:0.25, barkShine:0.5, leafShine:0.5, flowers:0.08, flowerRb:1, flowerGlow:0.4, rbSpeed:0.12, rbScale:1.3, rbPattern:1, barkStyle:1, barkVar:0.3,
+  stage:{ bgMode:"black", ground:0, fog:0, ambient:0.25, exposure:0.8 } };
 LOOKS["Neon vines"] = Object.assign({}, LOOKS["Vines on a line"], { leafCol:"#18e0c8", leafCol2:"#ff2d95", flowerCol:"#ffe35a", flowers:0.05, glow:0.45, translucency:0.8, autumn:0.4,
   leafVar:0.6, barkCol:"#2a1e3a", stage:{ bgMode:"black", ground:0, fog:0, ambient:0.25, exposure:0.75 } });
 const CROWNS = ["conical", "spherical", "hemispherical", "cylindrical", "flame", "vase", "umbrella"];
@@ -460,6 +473,30 @@ select(gK, "barkStyle", "Bark", [[0, "Furrowed"], [1, "Smooth"], [2, "Ringed (pa
 colorPick(gK, "barkCol", "Colour");
 slider(gK, "barkVar", "Variation", 0, 1, 0.01, "");
 
+GRP = "Materials";
+const gM = $("g-mat");
+select(gM, "rbPattern", "Rainbow runs", [[0, "Up the tree"], [1, "Out along the branches"], [2, "Spiralling round"], [3, "Random per leaf"]]);
+slider(gM, "rbSpeed", "Rainbow speed", -1.5, 1.5, 0.005, " cyc/s");
+slider(gM, "rbScale", "Rainbow bands", 0.1, 6, 0.01, "×");
+slider(gM, "rbSat", "Rainbow saturation", 0, 1, 0.01, "");
+slider(gM, "barkRb", "Bark rainbow", 0, 1, 0.01, "");
+slider(gM, "barkGlow", "Bark glow", 0, 1.5, 0.01, "");
+slider(gM, "barkShine", "Bark shine", 0, 1.5, 0.01, "");
+slider(gM, "leafRb", "Leaf rainbow", 0, 1, 0.01, "");
+slider(gM, "leafShine", "Leaf shine", 0, 1.5, 0.01, "");
+slider(gM, "flowerRb", "Flower rainbow", 0, 1, 0.01, "");
+slider(gM, "flowerGlow", "Flower glow", 0, 1.5, 0.01, "");
+note(gM, "Bark, leaves and flowers each have their own material: a base colour (above), a rainbow mix, glow and shine. The rainbow is animated — speed and bands are shared, and each part sits at its own point on the spectrum. Every slider here can be driven by Drive or Dice.");
+
+GRP = "Touch";
+const gTch = $("g-touch");
+check(gTch, "touch", "Click / touch the tree");
+slider(gTch, "rustle", "Rustle strength", 0, 2.5, 0.01, "×");
+slider(gTch, "shed", "Leaves shaken off", 0, 1, 0.01, "");
+slider(gTch, "touchRadius", "Reach", 0.3, 3, 0.01, "×");
+buttons(gTch, [["bShake", "Shake the whole tree"]]);
+note(gTch, "Tap or click a branch, leaf or trunk: the branches around it rustle, a wave runs through the tree, and leaves near it let go and drift down. They grow back after a while. Dragging still orbits.");
+
 GRP = "Growth & wind";
 const gW = $("g-wind");
 slider(gW, "grow", "Grow", 0, 1, 0.001, "");
@@ -526,6 +563,7 @@ function vis(){
   const show = (k, on) => { if(rows[k]) rows[k].classList.toggle("hidden", !on); };
   show("leafPair", P.leafPlace === "along");
   show("flowerSize", P.flowers > 0);
+  show("shed", !!P.touch); show("rustle", !!P.touch); show("touchRadius", !!P.touch); show("bShake", !!P.touch);
   show("treeCount", !P.fromLine); show("growSecs", !!P.growOnDraw);
   const forest = P.treeCount > 1 && !P.fromLine;
   ["spread", "scaleVar", "variants"].forEach(k => show(k, forest || rackPlant));
@@ -774,10 +812,47 @@ function buildMesh(tree){
 
 /* ============================ shaders ============================ */
 const GLSL_COMMON = `
+precision highp int;
 uniform vec3 uSunDir, uCam, uFogCol, uSkyAmb, uGndAmb;
 uniform float uAmb, uExp, uFog, uTime, uWind, uWindSpeed, uGust, uGrow, uTreeH, uGrowSoft;
 uniform vec2 uWindDir;
 uniform vec4 uInst;                       // x z rotY scale
+uniform float uRbSpeed, uRbScale, uRbSat, uShRad, uShShed, uShLife; uniform int uRbPat;
+uniform vec4 uShA[8], uShB[8];             // touches: xyz + start time / push dir xz + strength
+vec3 rainbow(float k){
+  float h = fract(k * uRbScale - uTime * uRbSpeed);
+  vec3 c = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+  return pow(mix(vec3(1.0), c, uRbSat), vec3(2.2)) * 0.9;
+}
+float rbKey(vec3 wp, vec3 loc, float birth, float rnd){
+  if(uRbPat == 0) return wp.y / max(uTreeH, 1.0);
+  if(uRbPat == 1) return birth * 1.5;
+  if(uRbPat == 2) return atan(loc.x, loc.z) / 6.2832 + loc.y / max(uTreeH, 1.0) * 0.7;
+  return rnd;
+}
+vec3 shakeD(vec3 wp, float flex, float phase){
+  vec3 d = vec3(0.0);
+  for(int i = 0; i < 8; i++){
+    vec4 A = uShA[i], B = uShB[i];
+    float t = uTime - A.w;
+    if(B.z <= 0.0 || t < 0.0 || t > 7.0) continue;
+    vec3 r = wp - A.xyz; float dist = length(r);
+    float tau = t - dist / (uTreeH * 1.6 + 2.0);
+    if(tau < 0.0) continue;
+    float fall = 0.1 + exp(-dist * dist / (uShRad * uShRad));
+    float env = (1.0 - exp(-tau * 40.0)) * exp(-tau * 1.7);
+    float osc = sin(tau * 23.0 + phase * 3.0);
+    vec2 pd = vec2(-B.y, B.x);
+    vec2 h = B.xy * osc + pd * cos(tau * 17.0 + phase) * 0.6;
+    float amp = B.z * uTreeH * 0.035 * (0.1 + flex) * fall * env;
+    d += vec3(h.x, 0.3 * osc * osc * -1.0 + 0.2 * cos(tau * 29.0 + phase), h.y) * amp;
+  }
+  return d;
+}
+float specT(vec3 N, vec3 wp, float pw){
+  vec3 H = normalize(uSunDir + normalize(uCam - wp));
+  return pow(max(dot(N, H), 0.0), pw);
+}
 vec3 sway(vec3 wp, float flex, float phase){
   float t = uTime * uWindSpeed;
   vec2 wd = uWindDir, pd = vec2(-wd.y, wd.x);
@@ -788,7 +863,7 @@ vec3 sway(vec3 wp, float flex, float phase){
   float a2 = sin(t * 3.1 + phase * 1.7);
   float amp = uWind * uTreeH * 0.075 * pow(flex, 1.5);
   vec2 d = wd * (0.55 + 0.45 * a1) * g + pd * 0.25 * a2;
-  return vec3(d.x, -0.12 * abs(a1) * g * flex, d.y) * amp;
+  return vec3(d.x, -0.12 * abs(a1) * g * flex, d.y) * amp + shakeD(wp, flex, phase);
 }
 vec3 toWorld(vec3 p){
   float c = cos(uInst.z), s = sin(uInst.z);
@@ -845,18 +920,20 @@ layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(locatio
 layout(location=3) in float aShade; layout(location=4) in float aFlex; layout(location=5) in float aBirth; layout(location=6) in float aPhase;
 uniform mat4 uVP;
 ${GLSL_COMMON}
-out vec3 vNor, vLocal, vWorld; out float vShade;
+out vec3 vNor, vLocal, vWorld; out float vShade, vKey;
 void main(){
   float k = clamp((uGrow - aBirth) / (0.06 * uGrowSoft), 0.0, 1.0);
   vec3 p = aCen + (aPos - aCen) * k;
   vec3 q = toWorld(p);
   q += sway(q, aFlex, aPhase + uInst.x * 0.37);
   vNor = rotN(aNor); vLocal = p; vWorld = q; vShade = aShade;
+  vKey = rbKey(toWorld(p), p, aBirth, aPhase / 6.2832);
   gl_Position = uVP * vec4(q, 1.0);
 }`;
 const FS_BRANCH = `#version 300 es
 precision highp float;
-in vec3 vNor, vLocal, vWorld; in float vShade;
+in vec3 vNor, vLocal, vWorld; in float vShade, vKey;
+uniform float uBarkRb, uBarkGlow, uBarkShine;
 uniform vec3 uBark; uniform float uBarkVar; uniform int uBarkStyle; uniform float uShadowFade;
 ${GLSL_COMMON}
 out vec4 o;
@@ -868,9 +945,12 @@ void main(){
   else if(uBarkStyle == 1){ pat = 0.88 + 0.24 * vnoise(L * 5.0); }
   else if(uBarkStyle == 2){ float r = sin(L.y * 40.0); pat = (0.72 + 0.28 * smoothstep(-0.3, 0.6, r)) * (0.9 + 0.2 * vnoise(L * 14.0)); }
   else { float d = vnoise(vec3(L.x * 7.0, L.y * 30.0, L.z * 7.0)); pat = mix(1.0, 0.1, smoothstep(0.6, 0.68, d)) * (0.93 + 0.14 * vnoise(L * 20.0)); }
-  vec3 base = uBark * (1.0 - uBarkVar * 0.5 + uBarkVar * vShade) * pat;
+  vec3 bc = mix(uBark, rainbow(vKey + 0.33), uBarkRb);
+  vec3 base = bc * (1.0 - uBarkVar * 0.5 + uBarkVar * vShade) * pat;
   float ao = mix(0.6, 1.0, smoothstep(0.0, 4.0, vWorld.y) * 0.6 + 0.4);
-  o = vec4(tone(lightIt(base, N, ao, vWorld, 0.0)), 1.0);
+  vec3 c = lightIt(base, N, ao, vWorld, 0.0);
+  c += base * uBarkGlow + vec3(1.0, 0.95, 0.85) * specT(N, vWorld, 40.0) * uBarkShine * 0.6;
+  o = vec4(tone(c), 1.0);
 }`;
 
 const VS_LEAF = `#version 300 es
@@ -881,10 +961,10 @@ layout(location=4) in float aSize; layout(location=5) in float aFlex; layout(loc
 layout(location=7) in float aPhase; layout(location=8) in float aAO; layout(location=9) in vec4 aRnd;
 uniform mat4 uVP;
 uniform int uMode, uShape;
-uniform float uLeafSize, uAspect, uLeafAmt, uAutumn, uFlowers, uFlowerSize, uLeafVar, uFlutter, uFallSpeed;
+uniform float uLeafSize, uAspect, uLeafAmt, uAutumn, uFlowers, uFlowerSize, uLeafVar, uFlutter, uFallSpeed, uLeafRb, uFlowerRb, uFlowerGlow;
 uniform vec3 uLeafCol, uLeafCol2, uFlowerCol;
 ${GLSL_COMMON}
-out vec2 vUV; out vec3 vN, vSide, vWorld, vCol; out float vAO, vTrans; flat out float vShape;
+out vec2 vUV; out vec3 vN, vSide, vWorld, vCol; out float vAO, vTrans, vGl; flat out float vShape;
 void main(){
   bool flower = aRnd.w < uFlowers;
   float shp = flower ? 5.0 : float(uShape);
@@ -913,8 +993,44 @@ void main(){
     float ak = clamp((uLeafAmt - aRnd.z) / 0.12, 0.0, 1.0);
     vis = flower ? gk : gk * ak;
     pos = toWorld(aPos);
+    vec3 p0 = pos;
     pos += sway(pos, aFlex, aPhase + uInst.x * 0.37);
     f = rotN(f); s = rotN(s);
+    // leaves shaken off by a touch: fall, lie a while, fade, then grow back where they were
+    float shedT = -1.0;
+    for(int i = 0; i < 8; i++){
+      vec4 A = uShA[i];
+      float t = uTime - A.w;
+      if(uShB[i].z <= 0.0 || t < 0.0 || t > uShLife) continue;
+      float dist = length(p0 - A.xyz);
+      float h = fract(aRnd.y * 7.31 + aRnd.z * 3.73 + aRnd.x * 1.37);
+      if(h < uShShed * 1.4 * exp(-dist * dist / (uShRad * uShRad))){
+        float tau = t - dist / (uTreeH * 1.6 + 2.0) - h * 0.6;
+        if(tau > 0.0){ shedT = tau; break; }
+      }
+    }
+    if(shedT >= 0.0){
+      float v = max(uFallSpeed * (0.7 + 0.6 * aRnd.y), max(p0.y, 0.05) / 11.0);
+      float tl = max(p0.y, 0.05) / v, restEnd = tl + 7.0;
+      if(shedT < restEnd + 3.0){
+        float tt = min(shedT, tl);
+        vec2 drift = uWindDir * (0.4 + uWind * 1.4) * tt * (0.6 + 0.4 * aRnd.z) + vec2(sin(tt * 1.6 + aRnd.w * 40.0), cos(tt * 1.3 + aRnd.z * 37.0)) * 0.35 * min(tt, 3.0);
+        float y = max(0.0, p0.y - v * tt);
+        if(shedT < restEnd){
+          pos = vec3(p0.x + drift.x, y + 0.015, p0.z + drift.y);
+          bool landed = shedT >= tl;
+          float ang = landed ? aRnd.w * 6.2832 : tt * (1.5 + 3.0 * aRnd.y) + aRnd.z * 6.2832;
+          vec3 ax = normalize(vec3(aRnd.y - 0.5, 1.0, aRnd.z - 0.5));
+          float ca = cos(ang), sa = sin(ang);
+          f = f * ca + cross(ax, f) * sa + ax * dot(ax, f) * (1.0 - ca);
+          s = s * ca + cross(ax, s) * sa + ax * dot(ax, s) * (1.0 - ca);
+          if(landed){ f = vec3(cos(ang), 0.0, sin(ang)); s = vec3(-sin(ang), 0.0, cos(ang)); }
+          vis *= 1.0 - smoothstep(tl + 5.5, restEnd, shedT);
+        } else {
+          vis *= smoothstep(restEnd, restEnd + 3.0, shedT);   // growing back in place
+        }
+      }
+    }
   }
   vec3 n = cross(s, f);
   float tilt = uFlutter * 0.35 * sin(uTime * 5.0 * (0.6 + uWindSpeed * 0.4) + aRnd.x * 40.0) * (0.25 + uWind * 0.6);
@@ -925,14 +1041,17 @@ void main(){
   vec3 col = mix(uLeafCol, uLeafCol2, tA);
   col *= 1.0 + uLeafVar * (aRnd.y - 0.5) * 0.7;
   col = mix(col, uLeafCol2, 0.08 * uLeafVar * aRnd.x);
-  if(flower) col = uFlowerCol * (1.0 + (aRnd.y - 0.5) * 0.3);
+  float rk = rbKey(pos, aPos, aBirth, aRnd.x);
+  col = mix(col, rainbow(rk), uLeafRb);
+  if(flower) col = mix(uFlowerCol * (1.0 + (aRnd.y - 0.5) * 0.3), rainbow(rk + 0.5), uFlowerRb);
+  vGl = flower ? uFlowerGlow : 0.0;
   vUV = aCorner; vN = n2; vSide = s2; vWorld = wp; vCol = col; vAO = ao; vShape = shp;
   gl_Position = uVP * vec4(wp, 1.0);
 }`;
 const FS_LEAF = `#version 300 es
 precision highp float;
-in vec2 vUV; in vec3 vN, vSide, vWorld, vCol; in float vAO; flat in float vShape;
-uniform float uGlow, uTrans;
+in vec2 vUV; in vec3 vN, vSide, vWorld, vCol; in float vAO, vGl; flat in float vShape;
+uniform float uGlow, uTrans, uLeafShine;
 ${GLSL_COMMON}
 out vec4 o;
 float shapeD(int sh, vec2 q){
@@ -962,7 +1081,8 @@ void main(){
   }
   if(sh == 5 && length(vec2(vUV.x, (vUV.y - 0.5) * 2.0)) < 0.13) base = vec3(0.9, 0.62, 0.1);
   vec3 c = lightIt(base, N, vAO, vWorld, uTrans);
-  c += base * uGlow * (0.45 + 0.55 * vAO);
+  c += base * (uGlow + vGl) * (0.45 + 0.55 * vAO);
+  c += vec3(1.0, 0.95, 0.85) * specT(N, vWorld, 48.0) * uLeafShine * 0.7;
   o = vec4(tone(c), a);
 }`;
 
@@ -1191,8 +1311,14 @@ function setCommon(prog, q, cam, time){
   set3("uSunDir", sun); set3("uCam", cam); set3("uFogCol", ENV.fog); set3("uSkyAmb", [0.5, 0.62, 0.8]); set3("uGndAmb", [0.32, 0.27, 0.2]);
   set1("uAmb", q.ambient); set1("uExp", q.exposure); set1("uFog", q.fog); set1("uTime", time);
   set1("uWind", q.wind); set1("uWindSpeed", q.windSpeed); set1("uGust", q.gust); set1("uGrow", q.grow); set1("uTreeH", sceneInfo.H); set1("uGrowSoft", 1 / Math.max(1, TREES[0] ? TREES[0].tree.K : 1));
+  set1("uRbSpeed", q.rbSpeed); set1("uRbScale", q.rbScale); set1("uRbSat", q.rbSat); if(u.uRbPat) gl.uniform1i(u.uRbPat, q.rbPattern | 0);
+  set1("uShRad", shakeRadius(q)); set1("uShShed", q.touch ? q.shed : 0); set1("uShLife", 25);
+  if(u.uShA){ gl.uniform4fv(u.uShA, SH_A); gl.uniform4fv(u.uShB, SH_B); }
   if(u.uWindDir){ const a = q.windDir * Math.PI / 180; gl.uniform2f(u.uWindDir, Math.sin(a), Math.cos(a)); }
 }
+const SH_A = new Float32Array(32), SH_B = new Float32Array(32);   // touch slots (ring buffer)
+let shNext = 0, curTime = 0;
+const shakeRadius = q => Math.max(1, (0.22 * sceneInfo.H + 0.8) * q.touchRadius);
 const ENV = { top:[0, 0, 0], bot:[0, 0, 0], fog:[0, 0, 0] };
 function updateEnv(q){
   if(q.bgMode === "black"){ ENV.top = [0, 0, 0]; ENV.bot = [0, 0, 0]; }
@@ -1203,6 +1329,7 @@ function updateEnv(q){
 
 let T0 = performance.now();
 function render(q, time){
+  curTime = time;
   const [w, h] = String(P.res).split("x").map(Number);
   if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
   gl.viewport(0, 0, w, h);
@@ -1245,6 +1372,7 @@ function render(q, time){
   // branches
   gl.useProgram(PBR.p); setCommon(PBR, q, cam, time);
   gl.uniformMatrix4fv(PBR.u.uVP, false, VP);
+  gl.uniform1f(PBR.u.uBarkRb, q.barkRb); gl.uniform1f(PBR.u.uBarkGlow, q.barkGlow); gl.uniform1f(PBR.u.uBarkShine, q.barkShine);
   gl.uniform3fv(PBR.u.uBark, hex2lin(q.barkCol)); gl.uniform1f(PBR.u.uBarkVar, q.barkVar); gl.uniform1i(PBR.u.uBarkStyle, q.barkStyle | 0);
   for(const inst of INST){
     const t = TREES[inst.v % TREES.length];
@@ -1260,6 +1388,7 @@ function render(q, time){
   gl.uniform1f(PLF.u.uLeafSize, q.leafSize); gl.uniform1f(PLF.u.uAspect, q.leafAspect); gl.uniform1f(PLF.u.uLeafAmt, q.leafAmt);
   gl.uniform1f(PLF.u.uAutumn, q.autumn); gl.uniform1f(PLF.u.uFlowers, q.flowers); gl.uniform1f(PLF.u.uFlowerSize, q.flowerSize);
   gl.uniform1f(PLF.u.uLeafVar, q.leafVar); gl.uniform1f(PLF.u.uFlutter, q.flutter); gl.uniform1f(PLF.u.uFallSpeed, 1.4);
+  gl.uniform1f(PLF.u.uLeafRb, q.leafRb); gl.uniform1f(PLF.u.uFlowerRb, q.flowerRb); gl.uniform1f(PLF.u.uFlowerGlow, q.flowerGlow); gl.uniform1f(PLF.u.uLeafShine, q.leafShine);
   gl.uniform1f(PLF.u.uGlow, q.glow); gl.uniform1f(PLF.u.uTrans, q.translucency);
   gl.uniform3fv(PLF.u.uLeafCol, hex2lin(q.leafCol)); gl.uniform3fv(PLF.u.uLeafCol2, hex2lin(q.leafCol2)); gl.uniform3fv(PLF.u.uFlowerCol, hex2lin(q.flowerCol));
   gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
@@ -1331,9 +1460,95 @@ const endDrag = () => { if(drawing){ drawing = false; commitStroke(); } drag = n
 cv.addEventListener("pointerup", endDrag); cv.addEventListener("pointercancel", endDrag);
 cv.addEventListener("wheel", e => { e.preventDefault(); P.zoom = clamp(P.zoom * Math.pow(1.0015, -e.deltaY), 0.3, 4); bound.zoom(); }, { passive:false });
 function resetView(){ viewInfo = sceneInfo; P.yaw = DEFAULTS.yaw; P.pitch = DEFAULTS.pitch; P.zoom = 1; P.camY = DEFAULTS.camY; autoYaw = 0; bound.yaw(); bound.pitch(); bound.zoom(); bound.camY(); }
-cv.addEventListener("dblclick", resetView);
+cv.addEventListener("dblclick", e => { if(!(P.touch && hitTree(e))) resetView(); });
 $("bView").addEventListener("click", resetView);
 $("bRoll").addEventListener("click", () => { P.seed = 1 + Math.floor(Math.random() * 9999); bound.seed(); });
+
+/* ============================ touching the tree ============================
+   A tap casts the pointer ray into the tree itself (branch segments as capsules, leaves as
+   discs, with a finger-sized margin) and the nearest thing hit becomes a "touch": the shader
+   sends a wave of rustle out from that point and lets leaves near it go.                   */
+function mouseRay(e){
+  const r = cv.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width * 2 - 1, ny = 1 - (e.clientY - r.top) / r.height * 2;
+  const inv = minv(lastVP);
+  const un = z => { const w = inv[3] * nx + inv[7] * ny + inv[11] * z + inv[15]; return [(inv[0] * nx + inv[4] * ny + inv[8] * z + inv[12]) / w, (inv[1] * nx + inv[5] * ny + inv[9] * z + inv[13]) / w, (inv[2] * nx + inv[6] * ny + inv[10] * z + inv[14]) / w]; };
+  const a = un(-1), b = un(1);
+  return { o:lastCam, d:vnorm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), h:r.height };
+}
+function hitTree(e, pxTol){
+  if(!lastVP || !TREES.length) return null;
+  const { o, d, h } = mouseRay(e), fovy = Q.fov * Math.PI / 180;
+  const tol = pxTol || (e && e.pointerType === "touch" ? 30 : 12);
+  const wpp = 2 * Math.tan(fovy / 2) / h;              // world units per pixel per metre of distance
+  let best = null;
+  for(const inst of INST){
+    const tr = TREES[inst.v % TREES.length].tree; if(!tr.branches.length) continue;
+    const c = Math.cos(inst.rot), sn = Math.sin(inst.rot), sc = inst.scale;
+    const toL = p => { const x = (p[0] - inst.x) / sc, y = p[1] / sc, z = (p[2] - inst.z) / sc; return [x * c - z * sn, y, x * sn + z * c]; };
+    const toW = p => [(p[0] * c + p[2] * sn) * sc + inst.x, p[1] * sc, (-p[0] * sn + p[2] * c) * sc + inst.z];
+    const O = toL(o), D = vnorm([ (d[0] * c - d[2] * sn), d[1], (d[0] * sn + d[2] * c) ]);
+    const consider = (s, pt, slack) => { if(!best || s < best.s) best = { s:s * sc, p:toW(pt), slack }; };
+    // closest approach between the ray and a point / segment, in tree space
+    for(const br of tr.branches){
+      const pts = br.pts;
+      for(let i = 0; i < pts.length - 1; i++){
+        const A = pts[i], B = pts[i + 1];
+        if((br.sk + (B.d / tr.maxDs[br.sk]) * 0.88) / tr.K > P.grow) break;
+        const ux = B.x - A.x, uy = B.y - A.y, uz = B.z - A.z, wx = A.x - O[0], wy = A.y - O[1], wz = A.z - O[2];
+        const bb = ux * D[0] + uy * D[1] + uz * D[2], uu = ux * ux + uy * uy + uz * uz, dd = wx * D[0] + wy * D[1] + wz * D[2], ee = ux * wx + uy * wy + uz * wz;
+        const den = uu - bb * bb;
+        let t = den > 1e-9 ? (bb * dd - ee) / den : 0; t = Math.max(0, Math.min(1, t));
+        const px = A.x + ux * t, py = A.y + uy * t, pz = A.z + uz * t;
+        const s = (px - O[0]) * D[0] + (py - O[1]) * D[1] + (pz - O[2]) * D[2];
+        if(s <= 0) continue;
+        const dx = O[0] + D[0] * s - px, dy = O[1] + D[1] * s - py, dz = O[2] + D[2] * s - pz;
+        const rad = A.r + (B.r - A.r) * t + tol * wpp * s * sc / sc;
+        if(dx * dx + dy * dy + dz * dz < rad * rad) consider(s, [px, py, pz]);
+      }
+    }
+    const L = tr.leaves, ls = P.leafSize;
+    for(let i = 0; i < tr.nLeaves; i++){
+      const o2 = i * 18;
+      if(L[o2 + 11] > P.grow) continue;
+      const r4 = [L[o2 + 14], L[o2 + 15], L[o2 + 16], L[o2 + 17]];
+      if(!leafVisible(r4, r4[3] < P.flowers, P)) continue;
+      const sz = ls * L[o2 + 9] * (r4[3] < P.flowers ? P.flowerSize : 1);
+      const px = L[o2] + L[o2 + 3] * sz * 0.5, py = L[o2 + 1] + L[o2 + 4] * sz * 0.5, pz = L[o2 + 2] + L[o2 + 5] * sz * 0.5;
+      const s = (px - O[0]) * D[0] + (py - O[1]) * D[1] + (pz - O[2]) * D[2];
+      if(s <= 0) continue;
+      const dx = O[0] + D[0] * s - px, dy = O[1] + D[1] * s - py, dz = O[2] + D[2] * s - pz;
+      const rad = sz * 0.5 + tol * wpp * s;
+      if(dx * dx + dy * dy + dz * dz < rad * rad) consider(s, [px, py, pz]);
+    }
+  }
+  return best;
+}
+function addTouch(p, dir, strength){
+  const i = shNext; shNext = (shNext + 1) % 8;
+  SH_A[i * 4] = p[0]; SH_A[i * 4 + 1] = p[1]; SH_A[i * 4 + 2] = p[2]; SH_A[i * 4 + 3] = curTime;
+  SH_B[i * 4] = dir[0]; SH_B[i * 4 + 1] = dir[1]; SH_B[i * 4 + 2] = strength; SH_B[i * 4 + 3] = 0;
+}
+function touchAt(e){
+  if(!P.touch || drawMode) return false;
+  const hit = hitTree(e); if(!hit) return false;
+  const { d } = mouseRay(e), hl = Math.hypot(d[0], d[2]) || 1;
+  addTouch(hit.p, [d[0] / hl, d[2] / hl], Q.rustle);
+  return true;
+}
+function shakeAll(){
+  const H = sceneInfo.H, a = Math.random() * 6.28;
+  [[0.55, 0], [0.8, 1.6], [0.7, 3.2], [0.45, 4.7]].forEach(([hy, ang], k) => {
+    const R = sceneInfo.crownR * 0.6, ph = a + ang;
+    addTouch([Math.cos(ph) * R, H * hy, Math.sin(ph) * R], [Math.cos(a), Math.sin(a)], Q.rustle);
+  });
+}
+let tap = null;
+cv.addEventListener("pointerdown", e => { tap = { x:e.clientX, y:e.clientY, t:performance.now(), b:e.button, shift:e.shiftKey }; });
+cv.addEventListener("pointerup", e => {
+  if(tap && !drawMode && tap.b === 0 && !tap.shift && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 6 && performance.now() - tap.t < 600) touchAt(e);
+  tap = null;
+});
+$("bShake").addEventListener("click", shakeAll);
 
 /* ============================ drawing a line ============================
    The mouse ray is cast from the camera through the pointer and meets either a wall
@@ -1726,7 +1941,7 @@ if(window.UnlimiterDice){
   dice.mountPanel($("g-dice"));
   window.__dice = dice;
 }
-window.__arbor = { setDraw, commitStroke, STROKES, P, get TREES(){ return TREES; }, get INST(){ return INST; }, rebuild, applyLook, LOOKS, exportParts, glbBlob, atlasCanvas, objText, buildNodes, buildLeaves, setPlant, syncUI };
+window.__arbor = { hitTree, touchAt, addTouch, shakeAll, SH_A, SH_B, setDraw, commitStroke, STROKES, P, get TREES(){ return TREES; }, get INST(){ return INST; }, rebuild, applyLook, LOOKS, exportParts, glbBlob, atlasCanvas, objText, buildNodes, buildLeaves, setPlant, syncUI };
 </script>
 </body>
 </html>
