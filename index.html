@@ -181,6 +181,9 @@ const TOOLS = [
   { file:"arbor.html", name:"Arbor", motif:"arbor",
     desc:"Trees grown from a seed. A trunk, a few branching rules and a crown shape make an oak, a pine, a willow, a rain tree or a coconut palm; leaves, blossom, autumn colour, wind, growth and falling leaves all run in the shader, so Drive and Dice can play them live. Plant a whole forest, or let a points cable say where each tree stands. Branch and leaf points go out on the Rack, and the tree exports as GLB or OBJ for Unreal.",
     tags:["3d","procedural","trees","forest","points","glb","drive"] },
+  { file:"flag.html", name:"Flag", motif:"flag",
+    desc:"Design a flag flat, then fly it in the wind. Stack patterns, shapes, text and emblems as layers, change colours, edge shapes and mounts, and paint straight on the cloth with nine brushes. Switch to Fly and it becomes real 3D cloth: set the wind, gusts and turbulence, tap to rustle it, drag to pull it, and paint while it flutters. Exports PNG, flat texture, WebM, GLB of the cloth pose, and cloth points on the Rack.",
+    tags:["3d","cloth","wind","draw","flags","glb","points","drive"] },
   { file:"anchor.html", name:"Anchor", motif:"anchor",
     desc:"Turns type, point clouds, images or your own drawn strokes into ordered anchor points, then stamps shapes — or characters — on every one. Anchors carry depth, so the whole thing can be orbited in 3D. Exports real vector.",
     tags:["typography","ascii","point clouds","3d","draw","svg","drive"] },
@@ -320,6 +323,23 @@ const MOTIF = {
       }
       g.strokeStyle=`hsla(${168+r*3},62%,${38+r*3}%,${0.35+r*0.04})`;
       g.lineWidth=1.1; g.stroke();
+    }
+  },
+  flag(g,w,h,t){
+    // a striped flag on a pole, rippling in a travelling wave
+    const px=w*0.2, top=h*0.14, fw=w*0.62, fh=h*0.4, cols=["#e8346a","#f4f0e6","#1fd1c2","#3b1d6e"];
+    g.strokeStyle="#b9c0c8"; g.lineWidth=3; g.lineCap="round"; g.beginPath(); g.moveTo(px,top-6); g.lineTo(px,h*0.92); g.stroke();
+    const N=36;
+    for(let s=0;s<4;s++){
+      g.fillStyle=cols[s]; g.beginPath();
+      for(let pass=0;pass<2;pass++){
+        for(let i=0;i<=N;i++){
+          const u=pass?1-i/N:i/N, x=px+u*fw, a=u*u*0.9+0.1;
+          const y=top+(s+pass)*fh/4+Math.sin(u*7-t*3.2+s*0.15)*fh*0.12*a;
+          (pass===0&&i===0)?g.moveTo(x,y):g.lineTo(x,y);
+        }
+      }
+      g.closePath(); g.fill();
     }
   },
   arbor(g,w,h,t){
