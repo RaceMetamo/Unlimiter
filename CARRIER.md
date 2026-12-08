@@ -13,15 +13,27 @@ right key on the FM-1 *is* hitting the right lane, in any octave. The note names
   *voice* mutate together, and the tunnel changes shape, walls or palette.
 - A key with no note to hit still plays the selected track, in key: it works as an instrument too.
 
-## The FM-1
+## The FM-1: three ways to use it
 
-The panel under the screen is the FM-1. It mirrors what arrives over MIDI, and it can be played with the mouse: drag
-or scroll the encoders, click the buttons and keys. The computer keyboard also works:
+The status box at the top of the **FM-1 — MIDI link** section says which of these is active.
 
-- `A W S E D F T G Y H U J K` play the keys, and `Z` / `X` change the octave
-- `1`–`7` pick the track, `Tab` turns the page
-- `Space` plays and stops, `R` switches AUTO / PLAY, `M` mutates, `V` changes the view
-- the arrow keys turn ALGORITHM and PRESETS
+### 1 · REMOTE: play Carrier from the whole FM-1 (PERF-1 firmware)
+
+1. Press **Connect FM-1** under the screen.
+2. On the FM-1, hold **SEL** and press **GLO**.
+
+The FM-1 goes quiet and shows PLAYING THE BROWSER. It now sends its whole panel on MIDI channel 16, and Carrier
+answers it:
+
+- **Keys** arrive as notes 48–74 (F3–G5). They play the selected track and hit the lanes.
+- **Buttons** arrive as CC 102–115.
+- **Encoders** arrive as CC 85–91: SELECT, ALGORITHM, PRESETS, K1, K2, K3, K4.
+- **MASTER** arrives as CC 7 and sets Carrier's volume.
+- **Lights**: Carrier sends an acknowledgement (CC 117) every second, plus lights for the page's button, PLAY while
+  playing, REC in PLAY mode, and the keys of the next note to hit (every octave of its lane). When nothing is coming,
+  the scale's keys light instead.
+
+Press **SEL + GLO** again to get the FM-1 back.
 
 | Control | Does |
 |---|---|
@@ -33,39 +45,55 @@ or scroll the encoders, click the buttons and keys. The computer keyboard also w
 | **REC** | AUTO ⇄ PLAY |
 | **SAVE** | mutate the selected track |
 | **OCT− / OCT+** | previous / next page |
-| page buttons | **HOME** RUN · CAMERA · LOOK, **EDIT** VOICE · TONE, **ENV**, **LFO**, **FX** SENDS · SPACE, **SEL** SCALE, **ARP** GEN · STYLE, **SEQ** GROOVE · ARC, **GLO** POST · BEINGS. Pressing a button again shows its next page. On a drum track, the sound pages swap to tune, decay, tone and snap |
-| mod / expression | opens the selected track (FM index, drum tone) |
-| pressure | pushes the tunnel's speed |
-| bend | bends the selected track |
+| page buttons | **HOME** RUN · CAMERA · LOOK, **EDIT** VOICE · TONE, **ENV**, **LFO**, **FX** SENDS · SPACE, **SEL** SCALE, **ARP** GEN · STYLE, **SEQ** GROOVE · ARC, **GLO** COSMOS · SCOPE · POST. Pressing a button again shows its next page. On a drum track, the sound pages swap to tune, decay, tone and snap |
 
-### What the firmwares actually send
+### 2 · FOLLOW: Carrier draws the FM-1's own music
 
-None of the community firmwares send the raw panel over MIDI. What comes out is the firmware's *parameters*, so
-`unlimiter-fm1.js` listens on three layers:
+Leave PERF-1 playing with MIDI out on. Its notes stream in on these channels:
 
-1. **Keys**: notes are notes on every firmware.
-2. **Parameters**: these come from what the unit's own knobs change.
-   - Skiff: turn on MENU › MIDI › **CC OUT ON**. It sends the CC map (5 glide, 7 level, 10 pan, 71 resonance,
-     72 release, 73 attack, 74 brightness, 75 decay, 91/93/94 sends).
-   - JIANT: set MENU › CONTROL › **MIDI OUT ALL**. Every panel knob goes out as an NRPN (CC99 0 + CC98 id, 14-bit).
+| Part | MIDI channel |
+|---|---|
+| Pad | 1 |
+| Pluck | 2 |
+| Bass | 3 |
+| Acid | 4 |
+| Drums | 10 |
 
-   With **Its knobs → here** on, Carrier moves the same parameter on its own track, so the hardware's sound and the
-   tunnel turn together. **…on the selected track** sends everything to the selected track instead of to the
-   track matching the channel.
-3. **Controls**: **Learn all** walks through the 7 encoders and 14 buttons. Move each one on the FM-1, or Skip it.
-   Whatever it sends (a CC, either relative or absolute, an NRPN, a note or a program change) becomes that control.
-   Bindings persist per browser and are saved in presets. **Skiff REMOTE map** binds Skiff's REMOTE CCs on channel 16
-   (102–115 the buttons, 116–119 and 85–87 the encoders, relative) for a controller set up the same way.
+When **Music from** is set to auto, Carrier notices the stream (several notes a second, on two or more channels).
+It then stops its own generator and draws PERF-1's music:
 
-The other direction:
+- each note launches from your ring and flies down its lane
+- the drums push and twist the tunnel
+- the beings, planets and comets play along
 
-- **Notes to FM-1** plays the generator on the unit's own engines (the selected track, or every track on channels
-  1–7), timed with Carrier's sound.
-- **Send clock** sends MIDI clock and Start/Stop.
-- **Follow its clock** takes tempo and transport from the FM-1 when it sends clock (CLOCK INT with MIDI OUT CLOCK
-  or ALL).
+After 6 seconds of silence, Carrier goes back to its own generator.
 
-The FM-1 is also a USB audio device. Pick it as Drive's audio input and the hardware's own sound can drive any target.
+Pick the FM-1 under **Its audio** (the FM-1 is a USB audio device) and the scopes, the bass-swollen planets and the
+twinkling stars follow its actual sound too. Its tempo is followed. Its start/stop is not, unless you turn that on
+in Advanced, because PERF-1's buttons send them.
+
+### 3 · KEYS: any other firmware or keyboard
+
+Its keys play the selected track and the lanes, and the knobs stay on the FM-1.
+
+The **Advanced** section has the rest:
+
+- **Its parameters → here**: Skiff's CC OUT and JIANT's MIDI OUT ALL send what their own knobs change, and Carrier
+  moves the same parameter on the selected track.
+- **Learn**: binds a CC or NRPN. Notes are never learned, because they're music, and anything already streaming
+  when learn starts is ignored. Learned controls show as chips under the panel; click one to forget it.
+- **Notes to FM-1**: plays Carrier's generator on the FM-1's own engines.
+- **Send clock**: sends MIDI clock and start/stop.
+
+### Without an FM-1
+
+The on-screen panel works with the mouse: drag or scroll the encoders, click the buttons and keys. The computer
+keyboard also works:
+
+- `A W S E D F T G Y H U J K` play the keys, and `Z` / `X` change the octave
+- `1`–`7` pick the track, `Tab` turns the page
+- `Space` plays and stops, `R` switches AUTO / PLAY, `M` mutates, `V` changes the view
+- the arrow keys turn ALGORITHM and PRESETS
 
 ## Sound
 
@@ -106,22 +134,52 @@ Tracks: KICK SNARE HATS PERC BASS LEAD PAD.
 
 ## Picture
 
-- A **tunnel shader** at low resolution: FM-1 320×240, 384×216, 480×270 or 640×360. Its controls are N sides (one
-  per lane) morphing to round, twist, curve, roll, fog, four wall styles and speed streaks. Rings fall on the beat,
-  and the kick pushes the tunnel.
-- A **software pixel layer** on top draws the ship, the gates, the notes of every track, the beings and the 3×5 font.
-  Each track's notes have their own scenery:
-  - the target's notes are filled gates, with tails on long notes
-  - kicks are rings, snares are dotted rings, hats are streaks
-  - bass is a light trail on its lane, perc is diamonds, pad is chord ribbons
-- One **post pass** handles trails, glow, palette lock to eight colours with ordered dither, scanlines and CRT
-  curvature, then integer upscaling.
-- **Palettes**: THERMAL (JIANT's isotherm ramp), PSYBER (Geylang Crunk), PHOSPHOR, VAPOR, ACID, DMG, C64 and INK.
+- **One shader at low resolution** (FM-1 320×240, 384×216, 480×270 or 640×360) draws the cosmos and a
+  **see-through neon tunnel**.
+  - **Wall opacity** sets how much of the cosmos shows through.
+  - **Neon colours** gives each lane its own accent; the rings cycle through them with depth.
+  - The tunnel has N sides (one per lane), and they can morph round. It also has twist, curve, roll, fog, four wall
+    styles and speed streaks.
+  - Rings fall on the beat, and the kick pushes the tunnel.
+- **The cosmos plays along**:
+  - the nebula breathes with the pad and the reverb send
+  - stars stream out of the vanishing point with the travel, and twinkle on the hats
+  - planets (0–3, from the seed) swell with the bass, light their bands with it, and throw a nova on the kick
+  - moons blink on the perc
+  - a pulsar's beams flare on the snare
+  - each lead note throws a comet in its track's colour
+  - the beings drift through it, behind the walls
+- **Notes stand apart from the tunnel**: they are solid shapes in their track's colour, while the walls are only lines.
+  - The notes to hit are filled panels outlined white, with a marker pointing into the lane.
+  - Kicks are double rings, snares are dotted rings, hats are streaks, perc is filled diamonds.
+  - Bass is light trails with crossbars, and pad is ribbons.
+- **Scopes in wireframe on top**:
+  - the waveform wrapped round the judge ring
+  - a spectrum ring further down the tunnel
+  - an XY phase scope at the vanishing point
+
+  They read Carrier's own mix, or the FM-1's audio when it is selected and Carrier is following it.
+- **Sound → sight**: the selected track's sound settings also move the picture. **Sound → sight** sets how strongly.
+
+  | Sound | Picture |
+  |---|---|
+  | index (drum tone) | scope amplitude |
+  | cutoff | glow |
+  | resonance (snap) | ripple shimmer on the walls |
+  | drive and detune | RGB split |
+  | release (decay) | trails |
+  | feedback | twist jitter |
+  | delay send | echo rings |
+  | reverb send | nebula brightness |
+  | LFO depth and rate | a tunnel wobble at the LFO's rate |
+- **Post**: trails, glow, RGB split, a lock to a 16-colour palette (eight ramp steps and eight neon accents) with
+  ordered dither, scanlines and CRT curvature, then integer upscaling.
+- **Palettes**: PSYBER (Geylang Crunk, the default), THERMAL (JIANT's isotherm ramp), VAPOR, ACID, PHOSPHOR, DMG,
+  C64 and INK.
 - **Views**:
   - **RUN**: the tunnel
-  - **COLONY**: every track's being, full size, labelled
-  - **ALGO**: the selected track's DX algorithm as boxes, with each operator lit by its envelope live, next to its
-    being and a scope
+  - **COLONY**: every track's being, full size, labelled, over the cosmos
+  - **ALGO**: the selected track's DX algorithm as boxes, with each operator lit by its envelope
 - **Beings**, after JIANT's thermal organisms: four isotherms from a cold membrane to a hot core. The body comes
   from the sound:
   - spikes from the FM index, and their length from feedback
@@ -130,8 +188,9 @@ Tracks: KICK SNARE HATS PERC BASS LEAD PAD.
 
   A being swells and heats as its track plays.
 
-The HUD is drawn into the picture. It shows the page and track, K1–K4, the world, the score and combo, the section,
-and the evolve bar. Turn **HUD on output** off for a clean projection.
+The HUD is drawn into the picture. It shows the page and track, K1–K4 (each in its own colour), the mode (REMOTE or
+FOLLOW) and world, the score and combo, the section, and the evolve bar. Turn **HUD on output** off for a clean
+projection.
 
 ## Suite hooks
 
@@ -166,7 +225,6 @@ except the DX algorithm table, which is data from msfa (Apache-2.0).
 
 - Look-ahead means a change to density, style or section is heard and seen a few beats later, once the notes it
   shapes arrive. Sound parameters (cutoff, index, envelopes, sends) act at once.
-- The physical buttons only reach Carrier if the firmware sends something when they're pressed. Most firmwares send
-  nothing for buttons, so use Learn on whatever does arrive, or the on-screen panel. A small firmware patch that
-  sends the raw panel (Skiff already *receives* REMOTE) would make every button and encoder live.
+- Every button and encoder reaches Carrier only in PERF-1's REMOTE. Other firmwares send keys, and some send their
+  parameters.
 - The Drive clock and the frame loop run on `requestAnimationFrame`. Keep the tab or its output window visible.

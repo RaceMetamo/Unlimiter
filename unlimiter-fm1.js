@@ -6,8 +6,13 @@
      14 buttons          FX SEL ENV LFO EDIT GLO HOME SAVE ARP SEQ PLAY REC OCT- OCT+
      27 keys             (notes), plus the expression keys (CC1, pitch bend) and pressure
 
-   None of the firmwares sends the raw panel over MIDI: what comes out is the
-   firmware's *parameters*. So this module hears three layers at once:
+   PERF-1's REMOTE (on the FM-1: hold SEL, press GLO) sends the whole panel on channel 16 —
+   keys as notes 48–74, buttons CC 102–115 (127 down / 0 up), the encoders CC 85–91
+   (SELECT ALGORITHM PRESETS K1 K2 K3 K4, 64 ± clicks), MASTER CC 7, a hello CC 116 each
+   second — and takes lights back the same way, with an ack CC 117 each second. This module
+   speaks it: that is the way to play a tool from every control on the unit.
+
+   Outside REMOTE, firmwares send their *parameters*, not the panel. So this module also hears:
 
      keys      notes are notes on every firmware                 → onKey
      params    what a knob turned on the unit changes            → onParam
@@ -26,7 +31,8 @@
      fm1.connect();                 // asks for WebMIDI (needs a click on some browsers)
      fm1.mountPanel(el);            // the on-screen FM-1: mirror, mouse control, learn
      fm1.learn("K1");  fm1.learnAll();
-     fm1.noteOn(n, v, ch); fm1.noteOff(n, ch); fm1.cc(c, v, ch); fm1.remote("PLAY", true)
+     fm1.noteOn(n, v, ch); fm1.noteOff(n, ch); fm1.cc(c, v, ch)
+     fm1.isRemote(); fm1.remoteLights(buttonBits, keyBits)   // PERF-1 REMOTE: light the unit's panel
    ===================================================================== */
 (function(global){
 "use strict";
@@ -37,13 +43,10 @@ const ENC_LABEL = {K1:"KNOB 1",K2:"KNOB 2",K3:"KNOB 3",K4:"KNOB 4",ALG:"ALGORITH
 const BUTTONS = ["FX","SEL","ENV","LFO","EDIT","GLO","HOME","SAVE","ARP","SEQ","PLAY","REC","OCTM","OCTP"];
 const BTN_LABEL = {OCTM:"OCT−",OCTP:"OCT+"};
 const NKEYS = 27;
-const LS = "unlimiter.fm1.v2";   // v2: bindings learned before learn ignored streaming traffic are dropped
+const LS = "unlimiter.fm1.v3";   // v2: bindings learned before learn ignored streaming traffic are dropped
 
 /* Skiff's CC map (README › MIDI implementation), in and out, on the track's channel */
 const SKIFF_CC = {5:"glide",7:"level",10:"pan",71:"resonance",72:"release",73:"attack",74:"brightness",75:"decay",91:"reverb",93:"chorus",94:"delay"};
-/* Skiff's REMOTE (its channel): CC 102–115 press the buttons, 116–119 / 85–87 turn the encoders (relative) */
-const SKIFF_REMOTE_BTN = {FX:102,SEL:103,ENV:104,LFO:105,EDIT:106,GLO:107,HOME:108,SAVE:109,ARP:110,SEQ:111,PLAY:112,REC:113,OCTM:114,OCTP:115};
-const SKIFF_REMOTE_ENC = {K1:116,K2:117,K3:118,K4:119,ALG:85,PRE:86,SELECT:87};
 /* JIANT's NRPN map (docs/NRPN.md): CC99 0 + CC98 id on the track's channel */
 const JIANT_NRPN = {0:"level",1:"attack",2:"decay",3:"sustain",4:"release",5:"brightness",6:"pitch",7:"shape",
   9:"lfoRate",10:"lfoWave",12:"lfoFade",13:"lfoPitch",14:"lfoFilter",15:"lfoShape",16:"lfoAmp",
@@ -56,7 +59,7 @@ function create(opts){
   opts = opts || {};
   const cb = n => typeof opts[n] === "function" ? opts[n] : ()=>{};
   const onEncoder=cb("onEncoder"), onButton=cb("onButton"), onKey=cb("onKey"), onParam=cb("onParam"),
-        onExpr=cb("onExpr"), onClock=cb("onClock"), onStatus=cb("onStatus"), onLearn=cb("onLearn"), onAny=cb("onAny");
+        onExpr=cb("onExpr"), onClock=cb("onClock"), onRemote=cb("onRemote"), onStatus=cb("onStatus"), onLearn=cb("onLearn"), onAny=cb("onAny");
 
   const S = {
     access:null, inputs:[], outputs:[], inSel:"auto", outSel:"auto",
@@ -68,7 +71,7 @@ function create(opts){
     nrpn:{}, mod:0, bend:0.5, at:0, expr:0,
     clockTicks:[], bpm:0, running:false,
     lastMsg:"", activity:0, firmware:"", params:{},
-    seen:{}, lastNoteAt:0, noteTimes:[], learnAt:0, mon:[], btnAt:{}
+    seen:{}, lastNoteAt:0, noteTimes:[], remoteAt:0, remoteMaster:-1, litB:0, litK:0, ackAt:0, learnAt:0, mon:[], btnAt:{}
   };
   ENCODERS.forEach(e=>S.enc[e]=0);
   BUTTONS.forEach(b=>S.btn[b]=false);
@@ -156,6 +159,35 @@ function create(opts){
     S.params[ch+":"+name] = v01; onParam(name, v01, ch, raw);
   }
 
+  /* ---------- PERF-1 REMOTE: the whole panel on channel 16 ---------- */
+  const RM_ENC = ["SELECT","ALG","PRE","K1","K2","K3","K4"];
+  function remoteMsg(type, a, b){
+    if(type === 0xB0){
+      if(a === 116){ const was = isRemote(); S.remoteAt = b ? performance.now() : 0; if(!was && b) { status("FM-1 REMOTE linked — its whole panel plays this tool"); onRemote(true); } else if(!b){ onRemote(false); } sendAck(true); return true; }
+      if(a >= 85 && a <= 91){ S.remoteAt = S.remoteAt || performance.now(); encoder(RM_ENC[a - 85], b - 64); return true; }
+      if(a >= 102 && a <= 115){ button(BUTTONS[a - 102], b >= 64); return true; }
+      if(a === 7 && isRemote()){ onExpr("master", b / 127, 16); return true; }
+      return false;
+    }
+    if((type === 0x90 || type === 0x80) && isRemote() && a >= 48 && a <= 74){
+      const on = type === 0x90 && b > 0;
+      key(53 + (a - 48), on ? b / 127 : 0, on, 16, "remote");          // key 0 is F3
+      return true;
+    }
+    return false;
+  }
+  function isRemote(){ return S.remoteAt > 0 && performance.now() - S.remoteAt < 3500; }
+  function sendAck(force){ const now = performance.now(); if(!force && now - S.ackAt < 900) return; S.ackAt = now; send([0xBF, 117, 127]); }
+  /* the lights on the unit: a bit per button (FM-1 order) and per key (0 = F3) */
+  function remoteLights(btnMask, keyMask){
+    if(!isRemote()) return;
+    sendAck(false);
+    const cb = btnMask ^ S.litB, ck = keyMask ^ S.litK;
+    for(let i = 0; i < 14; i++) if(cb >> i & 1) send([0xBF, 102 + i, btnMask >> i & 1 ? 127 : 0]);
+    for(let i = 0; i < 27; i++) if(ck >> i & 1) send(keyMask >> i & 1 ? [0x9F, 48 + i, 100] : [0x8F, 48 + i, 0]);
+    S.litB = btnMask; S.litK = keyMask;
+  }
+
   function handle(ev){
     const d = ev.data; if(!d || !d.length) return;
     const st = d[0];
@@ -171,13 +203,12 @@ function create(opts){
     S.lastMsg = Array.from(d).map(x=>x.toString(16).padStart(2,"0")).join(" ");
     S.mon.push(S.lastMsg); if(S.mon.length > 10) S.mon.shift(); monDirty = true;
     onAny(d, ch);
+    if(ch === 16 && remoteMsg(type, a, b)) return;
     if(type===0x90 || type===0x80){
       const on = type===0x90 && b>0, k = msgKey("note",ch,a);
       const now = performance.now();
       if(on){ S.noteTimes.push(now); if(S.noteTimes.length > 16) S.noteTimes.shift(); }
-      const ps = seen(k);
-      if(on && tryLearn(k,"note",b,ps)) return;
-      if(bound(k,b,on)) return;
+      seen(k);                               // notes are music: never learned as a button or a knob
       key(a, on?b/127:0, on, ch);
       return;
     }
@@ -281,9 +312,6 @@ function create(opts){
     cc(c,v,ch,at){ send([0xB0|((ch||1)-1)&15, c&127, clamp(Math.round(v),0,127)], at); },
     nrpn(msb,lsb,v14,ch){ const c=0xB0|((ch||1)-1)&15; send([c,99,msb]); send([c,98,lsb]); send([c,6,(v14>>7)&127]); send([c,38,v14&127]); },
     clock(at){ send([0xF8], at); }, start(){ send([0xFA]); }, stop(){ send([0xFC]); },
-    /** press an FM-1 button from here (Skiff's REMOTE channel) */
-    remote(btn, down, ch){ const c=SKIFF_REMOTE_BTN[btn]; if(c) send([0xB0|((ch||16)-1)&15, c, down?127:0]); },
-    remoteTurn(enc, steps, ch){ const c=SKIFF_REMOTE_ENC[enc]; if(c&&steps) send([0xB0|((ch||16)-1)&15, c, steps>0?Math.min(63,steps):128+Math.max(-63,steps)]); },
     panic(){ for(let ch=0;ch<16;ch++) send([0xB0|ch,123,0]); },
     hasOutput(){ return !!wantOutput(); },
     /* the panel from code (keyboard shortcuts, the tool's own UI) */
@@ -291,15 +319,15 @@ function create(opts){
     press(id,down){ button(id,down,"ui"); },
     key(note,vel,down){ key(note,vel,down,1,"ui"); },
     /* learn */
+    setClickLearn(on){ panelLearn(on); },
     learn(ctl){ S.learnCtl = ctl; S.learnQueue=null; S.learnAt = performance.now(); status("learn: move "+label(ctl)+" on the FM-1"); paint(); },
     learnAll(){ S.learnQueue = ENCODERS.concat(BUTTONS); nextLearn(); },
     cancelLearn(){ S.learnCtl=null; S.learnQueue=null; status("learn cancelled"); paint(); },
     skipLearn(){ S.learnCtl=null; if(S.learnQueue&&S.learnQueue.length) nextLearn(); else { S.learnQueue=null; paint(); } },
     unbind(ctl){ for(const k in S.bindings) if(S.bindings[k].ctl===ctl) delete S.bindings[k]; save(); paint(); },
     clearBindings(){ S.bindings={}; save(); paint(); },
-    /** Skiff's REMOTE as bindings: for a unit that echoes REMOTE, or another controller set up the same way */
-    bindSkiffRemote(ch){ ch=ch||16; for(const b in SKIFF_REMOTE_BTN) S.bindings["cc:"+ch+":"+SKIFF_REMOTE_BTN[b]]={ctl:b,mode:"hold"};
-      for(const e in SKIFF_REMOTE_ENC) S.bindings["cc:"+ch+":"+SKIFF_REMOTE_ENC[e]]={ctl:e,mode:"rel2c"}; save(); paint(); },
+    isRemote, remoteLights,
+    get mode(){ return isRemote() ? "remote" : S.access ? "midi" : "off"; },
     bindings(){ return Object.keys(S.bindings).map(k => ({ key:k, ctl:S.bindings[k].ctl, mode:S.bindings[k].mode })); },
     unbindKey(k){ delete S.bindings[k]; save(); paint(); },
     monitor(){ return S.mon.slice(); },
@@ -323,7 +351,7 @@ function create(opts){
 
   /* ---------- the on-screen FM-1 ---------- */
   let legend = {};           // ctl → short text the tool shows under it (the page's job)
-  const flashT = {}; let monDirty = false;
+  const flashT = {}; let monDirty = false; let panelLearn = () => {};
   function flash(id){ flashT[id]=performance.now(); paint(); }
   function paint(){ panels.forEach(p=>p.paint()); }
   function mountPanel(host){
@@ -333,11 +361,9 @@ function create(opts){
     root.innerHTML =
       '<div class="fm1p-top"><div class="fm1p-encs"></div></div>'+
       '<div class="fm1p-btns"></div><div class="fm1p-keys"></div>'+
-      '<div class="fm1p-bar"><button data-a="connect">Connect FM-1</button><button data-a="learnAll">Learn all</button>'+
-      '<button data-a="skip" class="fm1p-l">Skip</button><button data-a="cancel" class="fm1p-l">Stop learn</button>'+
-      '<label class="fm1p-ck"><input type="checkbox" data-a="learnMode"> click to learn</label></div>'+
-      '<div class="fm1p-ports"><select data-a="in"></select><select data-a="out"></select><select data-a="profile">'+
-      '<option value="auto">params: auto</option><option value="skiff">params: Skiff CCs</option><option value="jiant">params: JIANT NRPN</option><option value="none">params: off</option></select></div>'+
+      '<div class="fm1p-bar"><button data-a="connect">Connect FM-1</button><span class="fm1p-mode"></span>'+
+      '<button data-a="skip" class="fm1p-l">Skip</button><button data-a="cancel" class="fm1p-l">Stop learn</button></div>'+
+      '<div class="fm1p-ports"><select data-a="in"></select><select data-a="out"></select></div>'+
       '<div class="fm1p-status">not connected</div><div class="fm1p-mon"></div><div class="fm1p-binds"></div>';
     host.appendChild(root);
     const encs=root.querySelector(".fm1p-encs"), btns=root.querySelector(".fm1p-btns"), keys=root.querySelector(".fm1p-keys");
@@ -374,11 +400,9 @@ function create(opts){
     }
     const q=s=>root.querySelector('[data-a="'+s+'"]');
     q("connect").onclick=()=>connect();
-    q("learnAll").onclick=()=>{ connect(); api.learnAll(); };
     q("skip").onclick=()=>api.skipLearn();
     q("cancel").onclick=()=>api.cancelLearn();
-    q("learnMode").onchange=e=>{ learnMode=e.target.checked; root.classList.toggle("learning",learnMode); if(learnMode) connect(); };
-    q("profile").value=S.profile; q("profile").onchange=e=>{ api.profile=e.target.value; };
+    panelLearn = on => { learnMode = on; root.classList.toggle("learning", on); };
     q("in").onchange=e=>api.setInput(e.target.value);
     q("out").onchange=e=>api.setOutput(e.target.value);
     function fillPorts(){
@@ -400,6 +424,9 @@ function create(opts){
         b.querySelector("span").textContent = legend[id]||""; });
       for(let i=0;i<NKEYS;i++) el["key"+i].classList.toggle("on", S.keys.has(S.base+i));
       root.querySelector('.fm1p-bar').classList.toggle("learning", !!S.learnCtl);
+      const md = root.querySelector(".fm1p-mode"), rmt = isRemote();
+      md.textContent = rmt ? "REMOTE — the whole panel" : S.access ? (S.inputs.some(wantInput) ? "connected" : "no FM-1 input") : "";
+      md.className = "fm1p-mode" + (rmt ? " on" : "");
       if(monDirty){ root.querySelector(".fm1p-mon").textContent = S.mon.length ? "in: " + S.mon.slice(-6).join(" · ") : ""; }
       const bl = api.bindings(), sig = bl.map(b => b.key + b.ctl).join();
       if(sig !== panel._sig){ panel._sig = sig; const host = root.querySelector(".fm1p-binds"); host.innerHTML = "";
@@ -445,6 +472,7 @@ function injectCss(){
   .fm1p-key.on{background:var(--fa)}
   .fm1p-bar,.fm1p-ports{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap;align-items:center}
   .fm1p-bar button{background:#24282b;border:1px solid #33393e;color:#c9cdc8;border-radius:3px;font:inherit;padding:3px 6px;cursor:pointer}
+  .fm1p-mode{font-size:10px;color:#8d9490;padding:0 4px}.fm1p-mode.on{color:#101314;background:var(--fa);border-radius:3px}
   .fm1p-bar .fm1p-l{display:none}.fm1p-bar.learning .fm1p-l{display:inline-block}
   .fm1p-ck{display:flex;align-items:center;gap:4px;margin-left:auto;color:#8d9490}
   .fm1p-ports select{flex:1;min-width:0;background:#24282b;color:#c9cdc8;border:1px solid #33393e;border-radius:3px;font:inherit;padding:2px}
@@ -458,6 +486,6 @@ function injectCss(){
   document.head.appendChild(s);
 }
 
-global.UnlimiterFM1 = {create, ENCODERS, BUTTONS, NKEYS, SKIFF_CC, JIANT_NRPN, SKIFF_REMOTE_BTN, SKIFF_REMOTE_ENC};
+global.UnlimiterFM1 = {create, ENCODERS, BUTTONS, NKEYS, SKIFF_CC, JIANT_NRPN};
 if(typeof module!=="undefined" && module.exports) module.exports = global.UnlimiterFM1;
 })(typeof window!=="undefined" ? window : globalThis);

@@ -74,6 +74,11 @@
   .subhead{color:var(--text);font-size:11.5px;font-weight:600;padding:10px 0 2px;border-top:1px solid var(--line);margin-top:8px}
   .pagemap{font-family:var(--mono);font-size:10.5px;color:var(--dim);line-height:1.6;white-space:pre-wrap}
   .pagemap b{color:var(--accent);font-weight:600}
+  .linkmode{font-family:var(--mono);font-size:11px;padding:7px 9px;border:1px solid var(--line);border-radius:4px;margin:4px 0 8px;color:var(--dim)}
+  .linkmode b{color:var(--text);margin-right:6px}
+  .linkmode.on{border-color:var(--accent);color:var(--text)} .linkmode.on b{color:var(--accent)}
+  details.adv{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+  details.adv > summary{cursor:pointer;color:var(--dim);font-size:11.5px;padding:3px 0}
   #footer{border-top:1px solid var(--line);padding:10px 16px}
   .hidden{display:none !important}
 </style>
@@ -88,7 +93,7 @@
     <div id="status">click ▶ to start the sound</div>
   </div>
   <div id="canvasWrap"><canvas id="view" width="1152" height="648" tabindex="0"></canvas>
-    <div id="startHint"><div><b>CARRIER</b><br>▶ / Space starts it · plug in the FM-1 and press Connect below<br>keys A W S E D F T G Y H U J K play · 1–7 pick a track · Tab turns pages</div></div>
+    <div id="startHint"><div><b>CARRIER</b><br>▶ / Space starts it · plug in the FM-1 and press Connect below<br>FM-1 on PERF-1: hold SEL + press GLO for REMOTE — the whole panel plays Carrier<br>keys A W S E D F T G Y H U J K play · 1–7 pick a track · Tab turns pages</div></div>
   </div>
   <div id="under"><div id="fm1host"></div></div>
 </div>
@@ -124,7 +129,7 @@
       <div class="body" id="g-tunnel"></div>
     </details>
     <details class="group sec-view">
-      <summary><span class="gname">Beings</span><span class="chev"></span></summary>
+      <summary><span class="gname">Cosmos — beings, stars, planets</span><span class="chev"></span></summary>
       <div class="body" id="g-beings"></div>
     </details>
     <details class="group sec-view">
@@ -525,18 +530,19 @@ const PROGS = [
 const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 
 /* ---------------- palettes (dark → light, eight steps) ---------------- */
+// eight steps dark → light (the walls, the fog, the HUD), then eight neon accents (lines, notes, the cosmos)
 const PALETTES = [
-  { name:"THERMAL",  c:["#06030f","#1d1660","#3b3aa8","#8258f8","#f84048","#f87418","#f8bc58","#fff4d8"] },  // JIANT's isotherm ramp
-  { name:"PSYBER",   c:["#05080a","#0b2e33","#106a6a","#1fd1c2","#e8346a","#ff8fbf","#f4f0e6","#ffffff"] },  // Geylang Crunk
-  { name:"PHOSPHOR", c:["#020803","#06210b","#0b3d16","#14682a","#25a043","#4fd86a","#a8ffb0","#eaffea"] },
-  { name:"VAPOR",    c:["#0b0218","#2a0a4a","#5a137a","#a3209a","#ff3d9a","#ff9e4a","#29e3ff","#f8f6ff"] },
-  { name:"ACID",     c:["#030303","#141a06","#2c3a07","#5c7a0a","#a8d40c","#f2ff2a","#ff2a6d","#ffffff"] },
-  { name:"DMG",      c:["#0f1a0f","#0f380f","#1e4f1e","#306230","#4f7a24","#8bac0f","#9bbc0f","#d8e8a8"] },
-  { name:"C64",      c:["#000000","#352879","#6c5eb5","#68372b","#9a6759","#70a4b2","#b8c76f","#ffffff"] },
-  { name:"INK",      c:["#0a0a0a","#1c1c1c","#333333","#575757","#8a8a8a","#c4c4c4","#e8e2d4","#ffffff"] }
+  { name:"PSYBER",   c:["#04060a","#0a1a26","#0e3a44","#147a78","#e8346a","#ff8fbf","#f4f0e6","#ffffff"], n:["#ff2a8a","#1fe0d0","#ffe14d","#7a5cff","#39ff88","#ff6b2a","#2a9dff","#f4f0e6"] },  // Geylang Crunk
+  { name:"THERMAL",  c:["#06030f","#1d1660","#3b3aa8","#8258f8","#f84048","#f87418","#f8bc58","#fff4d8"], n:["#ff2a6d","#ff7a18","#ffd23f","#a070ff","#4a5aff","#ff4fd8","#2af0ff","#fff4d8"] },  // JIANT's isotherm ramp
+  { name:"VAPOR",    c:["#0b0218","#2a0a4a","#5a137a","#a3209a","#ff3d9a","#ff9e4a","#29e3ff","#f8f6ff"], n:["#ff3d9a","#29e3ff","#ff9e4a","#b04aff","#4affd2","#ffe04a","#ff4a6a","#f8f6ff"] },
+  { name:"ACID",     c:["#030303","#141a06","#2c3a07","#5c7a0a","#a8d40c","#f2ff2a","#ff2a6d","#ffffff"], n:["#f2ff2a","#ff2a6d","#2affd4","#a8ff0c","#ff8a00","#c02aff","#2a8aff","#ffffff"] },
+  { name:"PHOSPHOR", c:["#020803","#06210b","#0b3d16","#14682a","#25a043","#4fd86a","#a8ffb0","#eaffea"], n:["#39ff6a","#b6ff3a","#00ffd0","#ffb000","#7affb2","#2aff2a","#c8ffd0","#ffffff"] },
+  { name:"DMG",      c:["#0f1a0f","#0f380f","#1e4f1e","#306230","#4f7a24","#8bac0f","#9bbc0f","#d8e8a8"], n:["#9bbc0f","#d8e8a8","#8bac0f","#c4d860","#6c9a2a","#e0f0b0","#aac838","#f0fff0"] },
+  { name:"C64",      c:["#000000","#352879","#6c5eb5","#68372b","#9a6759","#70a4b2","#b8c76f","#ffffff"], n:["#b8c76f","#70a4b2","#c46c71","#6c5eb5","#5cab5e","#9a6759","#c9d487","#ffffff"] },
+  { name:"INK",      c:["#0a0a0a","#1c1c1c","#333333","#575757","#8a8a8a","#c4c4c4","#e8e2d4","#ffffff"], n:["#ff3a3a","#ffffff","#e8e2d4","#ff8080","#c4c4c4","#ffd0d0","#a0a0a0","#f0f0f0"] }
 ];
 const hexRGB = h => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
-PALETTES.forEach(p => p.rgb = p.c.map(hexRGB));
+PALETTES.forEach(p => { p.rgb = p.c.map(hexRGB); p.neon = p.n.map(hexRGB); });
 
 const RES = [ { name:"FM-1 320×240", w:320, h:240 }, { name:"ARCADE 384×216", w:384, h:216 }, { name:"WIDE 480×270", w:480, h:270 }, { name:"HI 640×360", w:640, h:360 } ];
 const VIEWS = ["RUN","COLONY","ALGO"];
@@ -589,20 +595,31 @@ S("tunnel", "fog", "Fog", 0.02, 0.5, 0.16, { short:"FOG" });
 SI("tunnel", "grid", "Walls", GRIDS, 0, { short:"WALLS" });
 S("tunnel", "kickPush", "Kick push", 0, 1, 0.5, { short:"PUSH" });
 S("tunnel", "streaks", "Speed streaks", 0, 1, 0.5, { short:"STREAK" });
-// beings
-SB("beings", "beings", "Beings in the tunnel", 1, { short:"BEINGS" });
-S("beings", "beingSize", "Size", 0.3, 2, 1, { short:"SIZE" });
-S("beings", "beingHeat", "Heat", 0, 2, 1, { short:"HEAT" });
-S("beings", "beingFray", "Fray", 0, 1, 0.2, { short:"FRAY" });
+// cosmos: the background the tunnel runs through
+SB("cosmos", "beings", "Beings", 1, { short:"BEINGS" });
+S("cosmos", "beingSize", "Being size", 0.3, 2, 1, { short:"B.SIZE" });
+S("cosmos", "beingHeat", "Being heat", 0, 2, 1, { short:"HEAT" });
+S("cosmos", "beingFray", "Being fray", 0, 1, 0.2, { short:"FRAY" });
+S("cosmos", "stars", "Stars", 0, 1, 0.7, { short:"STARS" });
+S("cosmos", "nebula", "Nebula", 0, 1, 0.55, { short:"NEBULA" });
+S("cosmos", "planets", "Planets", 0, 3, 2, { step:1, type:"i", opts:["none","1","2","3"], short:"PLANETS" });
+SB("cosmos", "comets", "Comets on notes", 1, { short:"COMETS" });
 // view
 SI("view", "view", "View", VIEWS, 0, { short:"VIEW" });
-SI("view", "palette", "Palette", PALETTES.map(p => p.name), 1, { short:"PAL" });
+SI("view", "palette", "Palette", PALETTES.map(p => p.name), 0, { short:"PAL" });
 SI("view", "res", "Screen", RES.map(r => r.name), 1, { short:"RES", nomod:true });
-S("view", "scale", "Pixel scale", 1, 6, 3, { step:1, type:"i", opts:["1","2","3","4","5","6"].map(s => s + "×"), nomod:true });
-S("view", "lock", "Palette lock", 0, 1, 0.85, { short:"LOCK" });
+S("view", "pxScale", "Pixel scale", 1, 6, 3, { step:1, type:"i", opts:["1","2","3","4","5","6"].map(s => s + "×"), nomod:true });
+S("view", "walls", "Wall opacity", 0, 1, 0.3, { short:"WALLS" });
+S("view", "neon", "Neon colours", 0, 1, 0.85, { short:"NEON" });
+S("view", "scope", "Scope ring", 0, 1, 0.6, { short:"SCOPE" });
+S("view", "spectrum", "Spectrum ring", 0, 1, 0.5, { short:"SPECTR" });
+S("view", "xy", "XY scope", 0, 1, 0.5, { short:"XY" });
+S("view", "couple", "Sound → sight", 0, 1, 0.7, { short:"COUPLE" });
+S("view", "lock", "Palette lock", 0, 1, 0.8, { short:"LOCK" });
 S("view", "dither", "Dither", 0, 1, 0.5, { short:"DITHER" });
-S("view", "trail", "Trails", 0, 0.95, 0.55, { short:"TRAIL" });
-S("view", "glow", "Glow", 0, 1.5, 0.6, { short:"GLOW" });
+S("view", "trail", "Trails", 0, 0.95, 0.5, { short:"TRAIL" });
+S("view", "glow", "Glow", 0, 1.5, 0.7, { short:"GLOW" });
+S("view", "chroma", "RGB split", 0, 1, 0.15, { short:"RGB" });
 S("view", "scan", "Scanlines", 0, 1, 0.35, { short:"SCAN" });
 S("view", "crt", "CRT curve", 0, 1, 0.25, { short:"CRT" });
 
@@ -654,26 +671,26 @@ const SK = {}; SCHEMA.forEach(s => SK[s.key] = s);
 /* ---------------- worlds: the PRESETS encoder ---------------- */
 const pat = s => s.replace(/\s/g, "");
 const WORLDS = [
-  { name:"HYPNOTIC", bpm:128, root:9, scale:"Phrygian", prog:3, palette:1, grid:0, round:0, twist:0.25, curve:0.35, speed:2,
+  { name:"HYPNOTIC", bpm:128, root:9, scale:"Phrygian", prog:3, palette:0, grid:0, round:0, twist:0.25, curve:0.35, speed:2,
     drums:{ kick:"x...x...x...x...", snare:"................", hat:"..x...x...x...x.", perc:"x..x..x...x..x.." },
     t:{ kick:{variant:0,tune:-0.1,decay:0.45,drive:0.25}, snare:{variant:1,level:0.5}, hat:{variant:0,decay:0.3}, perc:{variant:1,style:0,dens:0.35},
         bass:{voice:2,style:2,cut:0.42,res:0.62,envAmt:0.55,drive:0.3,oct:1,dens:0.55,glide:0.15},
         lead:{voice:4,style:0,dens:0.35,range:0.45,dly:0.35,rev:0.3}, pad:{voice:7,style:0,level:0.5,rev:0.5} } },
-  { name:"PSY", bpm:145, root:4, scale:"Phrygian", prog:3, palette:4, grid:2, round:0, twist:0.6, curve:0.5, speed:3,
+  { name:"PSY", bpm:145, root:4, scale:"Phrygian", prog:3, palette:3, grid:2, round:0, twist:0.6, curve:0.5, speed:3,
     drums:{ kick:"X...X...X...X...", snare:"....x.......x...", hat:"..x...x...x...x.", perc:"..x..x..x..x..x." },
     t:{ kick:{variant:3,tune:0.05,decay:0.3,drive:0.4}, snare:{variant:1,level:0.45}, hat:{variant:1,decay:0.2,style:1,dens:0.7}, perc:{variant:3,dens:0.3},
         bass:{voice:1,style:1,cut:0.55,res:0.35,envAmt:0.4,oct:1,dens:0.9},
         lead:{voice:2,style:3,cut:0.35,res:0.7,envAmt:0.7,drive:0.35,dens:0.55,range:0.7,dly:0.3}, pad:{voice:11,style:2,level:0.35} } },
-  { name:"ACID", bpm:134, root:2, scale:"Minor pentatonic", prog:3, palette:4, grid:0, round:0.0, twist:0.1, curve:0.6, speed:2.2,
+  { name:"ACID", bpm:134, root:2, scale:"Minor pentatonic", prog:3, palette:3, grid:0, round:0.0, twist:0.1, curve:0.6, speed:2.2,
     drums:{ kick:"x...x...x...x...", snare:"....x.......x...", hat:"x.x.x.x.x.x.x.x.", perc:"................" },
     t:{ kick:{variant:0,decay:0.35}, snare:{variant:1}, hat:{variant:2,decay:0.15}, perc:{mute:1},
         bass:{voice:10,style:3,oct:1,level:0.6},
         lead:{voice:2,style:0,cut:0.3,res:0.82,envAmt:0.75,drive:0.4,glide:0.2,dens:0.6,range:0.55,oct:1}, pad:{voice:7,mute:1} } },
-  { name:"ELECTRO", bpm:124, root:0, scale:"Dorian", prog:1, palette:3, grid:3, round:0.15, twist:-0.3, curve:0.3, speed:1.8,
+  { name:"ELECTRO", bpm:124, root:0, scale:"Dorian", prog:1, palette:2, grid:3, round:0.15, twist:-0.3, curve:0.3, speed:1.8,
     drums:{ kick:"x.....x...x.....", snare:"....x.......x...", hat:"x.xxx.xxx.xxx.xx", perc:"...x......x....." },
     t:{ kick:{variant:2,decay:0.5}, snare:{variant:2,tone:0.6}, hat:{variant:3}, perc:{variant:3,style:1},
         bass:{voice:1,style:0,oct:1}, lead:{voice:9,style:1,dens:0.6,dly:0.25}, pad:{voice:3,style:1,level:0.45} } },
-  { name:"DUB", bpm:118, root:7, scale:"Aeolian", prog:0, palette:2, grid:1, round:0.6, twist:0.05, curve:0.25, speed:1.5,
+  { name:"DUB", bpm:118, root:7, scale:"Aeolian", prog:0, palette:4, grid:1, round:0.6, twist:0.05, curve:0.25, speed:1.5,
     drums:{ kick:"x...x...x...x...", snare:"....x.......x...", hat:"..x...x...x...x.", perc:"......x.......x." },
     t:{ kick:{variant:1,decay:0.6}, snare:{variant:3,rev:0.5}, hat:{variant:0,decay:0.25}, perc:{variant:2,dly:0.5},
         bass:{voice:10,style:3,oct:1}, lead:{voice:0,style:2,dly:0.5,rev:0.4}, pad:{voice:0,style:1,dly:0.6,rev:0.45,level:0.6} } },
@@ -681,7 +698,7 @@ const WORLDS = [
     drums:{ kick:"x.........x.....", snare:"....x..x.x..x...", hat:"x.xxx.x.x.xxx.x.", perc:"..x.......x..x.." },
     t:{ kick:{variant:0,decay:0.4}, snare:{variant:0,tone:0.7,snap:0.5}, hat:{variant:0}, perc:{variant:0},
         bass:{voice:10,style:5,oct:1}, lead:{voice:4,style:2,rev:0.4}, pad:{voice:7,style:0,level:0.55} } },
-  { name:"AMBIENT", bpm:84, root:2, scale:"Lydian", prog:6, palette:0, grid:0, round:1, twist:0.15, curve:0.4, speed:1,
+  { name:"AMBIENT", bpm:84, root:2, scale:"Lydian", prog:6, palette:1, grid:0, round:1, twist:0.15, curve:0.4, speed:1,
     drums:{ kick:"................", snare:"................", hat:"................", perc:"x.....x.....x..." },
     t:{ kick:{mute:1}, snare:{mute:1}, hat:{mute:1}, perc:{variant:2,dens:0.25,rev:0.6},
         bass:{voice:10,style:3,oct:1,level:0.5}, lead:{voice:4,style:2,dens:0.3,rev:0.6,dly:0.4}, pad:{voice:7,style:2,level:0.7,rev:0.7} } },
@@ -714,6 +731,24 @@ function groupLabel(g){ return g.startsWith("t:") ? TRACKS[TI[g.slice(2)]].name 
 let AC = null, node = null, master = null, recDest = null, analyser = null, dlyL, dlyR, dlyFbL, dlyFbR, dlyLp, dlyIn, conv, revIn, revOut, comp;
 const meter = { lv:new Float32Array(NT), sm:new Float32Array(NT), ops:null, hit:new Float32Array(NT), time:0, at:0 };
 let audioReady = false;
+/* the FM-1's own sound, over USB audio, for the scopes and the cosmos (never to the speakers) */
+const AUDIOIN = { an:null, src:null, stream:null, always:false, lo:0, hi:0, label:"" };
+async function listAudioInputs(){
+  try { const d = await navigator.mediaDevices.enumerateDevices(); return d.filter(x => x.kind === "audioinput"); } catch(e){ return []; }
+}
+async function setAudioInput(deviceId){
+  await initAudio();
+  if(AUDIOIN.stream) AUDIOIN.stream.getTracks().forEach(t => t.stop());
+  if(AUDIOIN.src) try { AUDIOIN.src.disconnect(); } catch(e){}
+  AUDIOIN.an = AUDIOIN.src = AUDIOIN.stream = null;
+  if(!deviceId) return null;
+  const stream = await navigator.mediaDevices.getUserMedia({ audio:{ deviceId: deviceId === "default" ? undefined : { exact: deviceId }, echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
+  AUDIOIN.stream = stream; AUDIOIN.src = AC.createMediaStreamSource(stream);
+  AUDIOIN.an = AC.createAnalyser(); AUDIOIN.an.fftSize = 1024; AUDIOIN.an.smoothingTimeConstant = 0.6;
+  AUDIOIN.src.connect(AUDIOIN.an);
+  AUDIOIN.label = (stream.getAudioTracks()[0] || {}).label || "input";
+  return AUDIOIN.label;
+}
 
 async function initAudio(){
   if(AC) { if(AC.state !== "running") await AC.resume(); return; }
@@ -1079,7 +1114,7 @@ const FOLLOW = { active:false, auto:false, recent:[], lastNote:0, running:false,
 const nowT = () => AC ? AC.currentTime : simT;
 function following(){ return link.source === "fm1" || (link.source === "auto" && FOLLOW.active); }
 function routeKey(note, vel, down, ch, src){
-  if(src === "ui"){ if(down) keyDown(note, vel); else keyUp(note); return; }      // the panel and the computer keyboard are always keys
+  if(src === "ui" || src === "remote"){ if(down) keyDown(note, vel); else keyUp(note); return; }   // the panel, the keyboard and the FM-1 in REMOTE are always keys
   const t = performance.now();
   if(down){ FOLLOW.recent.push([t, ch]); while(FOLLOW.recent.length && FOLLOW.recent[0][0] < t - 2000) FOLLOW.recent.shift(); FOLLOW.lastNote = t; }
   if(link.source === "auto" && !FOLLOW.active && down){
@@ -1109,6 +1144,7 @@ function liveNote(note, vel, ch){
   if(T.id === "snare") GAME.snare = 1;
   GAME.flash[lane % 16] = Math.max(GAME.flash[lane % 16], T.kind === "fm" ? 0.9 : 0.4);
   if(t === sel || T.id === "lead"){ GAME.shipLane = lane; spawnBurst(e, 0); GAME.hitPulse = 1; }
+  if(T.id === "lead" || (T.kind === "fm" && Math.random() < 0.25)) spawnComet(t, vel);
   if(link.double && node) node.port.postMessage({ t:"now", tr:t, note: T.kind === "drum" && ch === 10 ? note : note, vel, dur: T.kind === "fm" ? 0.3 : 0.2, open: note === 46, variant:Q[T.id + "_variant"] | 0 });
 }
 function followTick(dt){
@@ -1157,6 +1193,7 @@ function judgeHit(e, d, byPlayer){
   GAME.evo += [0.05, 0.035, 0.02][grade] * (byPlayer ? 1 : 0.35);
   GAME.flash[e.lane % 16] = 1; GAME.hitPulse = 1;
   spawnBurst(e, grade);
+  spawnComet(e.tr, e.vel);
   if(GAME.evo >= 1 && (byPlayer || Q.evolveAuto)){ GAME.evo = 0; evolve(); }
 }
 function updateJudging(){
@@ -1180,6 +1217,7 @@ function updateJudging(){
     if(id === "kick") GAME.kick = 1;
     if(id === "snare") GAME.snare = 1;
     if(id === "bass") GAME.flash[e.lane % 16] = Math.max(GAME.flash[e.lane % 16], 0.6);
+    if(id === "lead") spawnComet(e.tr, e.vel);
     meter.hit[e.tr] = 1;
   }
 }
@@ -1215,7 +1253,7 @@ function mutate(t, amt, force){
 }
 
 function spawnBurst(e, grade){
-  GAME.bursts.push({ lane:e.lane, t:performance.now(), grade, z:1, col: grade === 0 ? 7 : grade === 1 ? 6 : 5, n: 14 - grade * 3, seed: Math.random() * 1e4 });
+  GAME.bursts.push({ lane:e.lane, tr:e.tr, t:performance.now(), grade, z:1, col: grade === 0 ? 7 : grade === 1 ? 6 : 5, n: 14 - grade * 3, seed: Math.random() * 1e4 });
   if(GAME.bursts.length > 40) GAME.bursts.shift();
 }
 function spawnShot(lane, v){ GAME.shots.push({ lane, z:1.1, v:9 + v * 6, t:performance.now() }); if(GAME.shots.length > 24) GAME.shots.shift(); }
@@ -1228,7 +1266,7 @@ function spawnShot(lane, v){ GAME.shots.push({ lane, z:1.1, v:9 + v * 6, t:perfo
 const PAGES = [
   { btn:"HOME", name:"RUN",    k:["speed","twist","curve","round"] },
   { btn:"HOME", name:"CAMERA", k:["fov","roll","fog","grid"] },
-  { btn:"HOME", name:"LOOK",   k:["palette","view","trail","glow"] },
+  { btn:"HOME", name:"LOOK",   k:["palette","view","walls","neon"] },
   { btn:"EDIT", name:"VOICE",  k:["$voice","$ratio","$index","$fb"],      dk:["$variant","$tune","$tone","$snap"] },
   { btn:"EDIT", name:"TONE",   k:["$detune","$cut","$res","$envAmt"],     dk:["$decay","$drive","$level","$pan"] },
   { btn:"ENV",  name:"ENV",    k:["$atk","$dec","$sus","$rel"],           dk:["$decay","$tone","$snap","$drive"] },
@@ -1240,8 +1278,9 @@ const PAGES = [
   { btn:"ARP",  name:"STYLE",  k:["$style","$glide","$pan","$mute"],      dk:["$style","$mute","$pan","$level"] },
   { btn:"SEQ",  name:"GROOVE", k:["bpm","swing","energy","fill"] },
   { btn:"SEQ",  name:"ARC",    k:["auto","arcLen","travel","hitWin"] },
-  { btn:"GLO",  name:"POST",   k:["lock","dither","scan","crt"] },
-  { btn:"GLO",  name:"BEINGS", k:["beings","beingSize","beingHeat","beingFray"] }
+  { btn:"GLO",  name:"COSMOS", k:["stars","nebula","planets","beingSize"] },
+  { btn:"GLO",  name:"SCOPE",  k:["scope","spectrum","xy","glow"] },
+  { btn:"GLO",  name:"POST",   k:["trail","dither","chroma","couple"] }
 ];
 let page = 0;
 function pageKeys(pg){ const p = PAGES[pg]; const ks = TRACKS[sel].kind === "drum" && p.dk ? p.dk : p.k;
@@ -1306,13 +1345,14 @@ let toastText = "", toastT = -9;
 function toast(s){ toastText = s; toastT = performance.now(); }
 
 /* =====================================================================
-   the picture: a tunnel shader at the FM-1's resolution, a software pixel
-   layer on top (ship, gates, beings, the 3×5 font), then one post pass
-   that palette-locks, dithers, glows and scales it up
+   the picture: a cosmos and a see-through neon tunnel in one shader at the
+   FM-1's resolution, two software pixel layers (the back one for the beings
+   and the planets, the front one for notes, ship, scopes and the 3×5 HUD),
+   then one post pass that palette-locks, dithers, glows and scales it up
    ===================================================================== */
 const view = $("view");
 const gl = view.getContext("webgl2", { preserveDrawingBuffer:true, antialias:false, alpha:false });
-let W = 384, H = 216, OV = null, OVd = null;
+let W = 384, H = 216, OV = null, BK = null, BUF = null;
 const GLX = {};
 
 const VS = `#version 300 es
@@ -1321,58 +1361,85 @@ const FS_TUNNEL = `#version 300 es
 precision highp float;
 in vec2 uv; out vec4 o;
 uniform vec2 uRes, uBend; uniform float uTime, uZ, uSides, uRound, uTwist, uFov, uRoll, uKick, uSnare, uEnergy, uFog, uGrid, uMode, uPhase, uStreak, uMiss;
-uniform vec3 uPal[8]; uniform float uLane[16];
+uniform float uWalls, uNeon, uStars, uNebula, uHat, uPad, uRipple, uEcho;
+uniform vec3 uPal[16]; uniform float uLane[16];
+uniform sampler2D uBack;
 const float PI = 3.14159265;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p){ float a = .5, s = 0.; for(int i = 0; i < 4; i++){ s += a * vnoise(p); p = p * 2.03 + 7.1; a *= .5; } return s; }
 float kpoly(float at){ float N = max(uSides, 3.); float seg = 2. * PI / N; float m = mod(at, seg) - seg * .5; return mix(cos(PI / N) / cos(m), 1., uRound); }
-vec3 pal(float x){ x = clamp(x, 0., 1.) * 7.; float i = floor(x); float f = x - i; int a = int(i), b = min(a + 1, 7); return mix(uPal[a], uPal[b], f); }
+vec3 ramp(float x){ x = clamp(x, 0., 1.) * 7.; float i = floor(x); float f = x - i; int a = int(i), b = min(a + 1, 7); return mix(uPal[a], uPal[b], f); }
+vec3 neon(float i){ int k = int(mod(floor(i), 8.)); return uPal[8 + k]; }
+vec3 cosmos(vec2 s){
+  // the nebula: two folds of noise, the pad and the reverb make it breathe
+  vec2 p = s * 1.1;
+  float n = fbm(p * 1.3 + vec2(uTime * .015, uZ * .006));
+  float m = fbm(p * 2.6 - vec2(uZ * .01, uTime * .02) + n * 1.7);
+  vec3 neb = mix(neon(3.), neon(1.), m) * smoothstep(.38, .95, n) * (.22 + uPad * .55) * uNebula;
+  neb += mix(uPal[0], uPal[1], .6 + .4 * m) * .9;
+  // stars stream out of the vanishing point with the travel, twinkle on the hats
+  float r = length(s), a = atan(s.y, s.x);
+  vec3 st = vec3(0);
+  for(int L = 0; L < 3; L++){
+    float fl = float(L), k = 34. + fl * 30.;
+    vec2 g = vec2(a / (2. * PI) * k, log(r + .03) * k * .32 - uZ * (.35 + fl * .3));
+    vec2 id = floor(g), f = fract(g) - .5;
+    float h = hash(id + fl * 17.);
+    if(h > .955 - uStars * .05){
+      float tw = .55 + .45 * sin(uTime * (3. + h * 9.) + h * 40.) + uHat * 1.2 * step(.985, h);
+      float d = length(f * vec2(1., 1. / (1. + uEnergy * 2.5 * (fl + 1.) * .4)));
+      st += mix(vec3(1), neon(floor(h * 97.)), .6) * smoothstep(.2, .0, d) * tw * uStars * (.45 + r * .8);
+    }
+  }
+  vec4 bk = texture(uBack, vec2(uv.x, 1. - uv.y));
+  return (neb + st) * (1. - bk.a * .7) + bk.rgb;
+}
 void main(){
   vec2 s = (gl_FragCoord.xy - .5 * uRes) / (.5 * uRes.y);
+  vec3 bg = cosmos(s);
+  if(uMode > .5){ o = vec4(bg, 1.); return; }
   float cr = cos(uRoll), sr = sin(uRoll);
-  s = vec2(cr * s.x + sr * s.y, -sr * s.x + cr * s.y);
-  if(uMode > .5){                                     // the void behind the colony and the algorithm
-    float r = length(s), a = atan(s.y, s.x);
-    float rings = smoothstep(.06, 0., abs(fract(r * 4. - uZ * .25) - .5) - .44);
-    float spokes = smoothstep(.04, 0., abs(fract(a / (2. * PI) * uSides) - .5) - .47) * smoothstep(1.4, .2, r);
-    float v = .06 + (rings * .12 + spokes * .05) * (1. - r * .4) + uKick * .06 * smoothstep(1.2, 0., r);
-    o = vec4(pal(v), 1.); return;
-  }
-  float z = uFov / max(length(s), 1e-3), at = 0.;
-  vec2 q = s;
+  vec2 t = vec2(cr * s.x + sr * s.y, -sr * s.x + cr * s.y);
+  float z = uFov / max(length(t), 1e-3), at = 0.;
   for(int i = 0; i < 6; i++){
-    q = s - uFov * uBend * z;
-    float a = atan(q.y, q.x);
-    at = a - uTwist * z - uPhase;
+    vec2 q = t - uFov * uBend * z;
+    at = atan(q.y, q.x) - uTwist * z - uPhase;
     z = clamp(uFov * kpoly(at) / max(length(q), 1e-3), .05, 80.);
   }
   float N = max(uSides, 3.);
   float u = fract(at / (2. * PI)) * N;
   float lane = floor(u), fu = fract(u);
-  float w = z + uZ;
-  float fr = fract(w);
-  // line widths follow depth, so a wall line stays about a pixel wide near and far
+  float w = z + uZ, fr = fract(w);
   float px = z * 2.2 / uRes.y;
-  float edge = smoothstep(px * N * 1.2, .0, min(fu, 1. - fu));
+  float edge = smoothstep(px * N * 1.1, .0, min(fu, 1. - fu));
   float ring = smoothstep(min(.35, z * z * 2. / uRes.y + .006), .0, min(fr, 1. - fr));
-  float half_ = smoothstep(.05, .0, abs(fract(w * 2.) - .5) - .45) * .4;
-  float base = .10;
+  float fr2 = fract(w + .5);
+  float echo = smoothstep(min(.3, z * z * 1.5 / uRes.y + .004), .0, min(fr2, 1. - fr2)) * uEcho;
+  float fill = .12;
   int g = int(uGrid + .5);
-  if(g == 1) base += mod(lane + floor(w * 2.), 2.) * .12;
-  if(g == 2) base += smoothstep(.15, .0, abs(fract(w * 1.5 + abs(fu - .5) * 1.2) - .5) - .3) * .14;
-  if(g == 3){ base = .04; edge *= 1.3; ring *= 1.2; }
+  if(g == 1) fill += mod(lane + floor(w * 2.), 2.) * .18;
+  if(g == 2) fill += smoothstep(.15, .0, abs(fract(w * 1.5 + abs(fu - .5) * 1.2) - .5) - .3) * .2;
+  if(g == 3){ fill = .0; edge *= 1.25; ring *= 1.2; }
   float glow = 0.;
   for(int i = 0; i < 16; i++){ if(float(i) == lane) glow = uLane[i]; }
-  float streak = step(1. - uStreak * (.1 + uEnergy * .25), hash(vec2(lane, floor(w * 3. - fu)))) * smoothstep(.3, 0., abs(fu - .5) - .2) * .35;
-  float v = base + edge * .42 + ring * (.32 + uKick * .5) + half_ * .12 + glow * .55 * (1. - fu * fu * .0) + streak;
-  v += uSnare * .15 * edge;
+  float streak = step(1. - uStreak * (.08 + uEnergy * .22), hash(vec2(lane, floor(w * 3. - fu)))) * smoothstep(.3, 0., abs(fu - .5) - .2);
+  float shimmer = 1. + uRipple * .8 * sin(at * N * 4. + w * 9. - uTime * 7.);
   float fog = exp(-z * uFog);
-  v *= fog;
-  v *= .35 + .65 * smoothstep(.55, 1.15, z);        // the walls nearer than the ship's ring stay dim: the cockpit glass
-  float far = smoothstep(14., 70., z);
-  v = mix(v, .55 + uKick * .25, far * .9);
-  vec3 c = pal(v);
-  c = mix(c, uPal[4], uMiss * .25 * edge);
-  o = vec4(c, 1.);
+  float nearDim = .3 + .7 * smoothstep(.55, 1.15, z);
+  // the colours: each lane its own neon, the rings cycle through them with depth
+  vec3 laneC = mix(ramp(.75), neon(lane), uNeon);
+  vec3 ringC = mix(ramp(.85), neon(floor(w) + 2.), uNeon);
+  // see-through walls: the cosmos shows through, tinted by the wall's fill
+  float wa = clamp(uWalls * (fill * 3. + .15) * fog, 0., .92);
+  vec3 col = mix(bg, ramp(fill + .15) , wa);
+  vec3 lines = edge * laneC * .75 + ring * ringC * (.55 + uKick * .8) + echo * ringC * .3 + glow * laneC * .8 * (1. - edge) + streak * neon(lane + 3.) * .45;
+  lines += uSnare * .25 * edge * neon(5.);
+  col += lines * fog * nearDim * shimmer;
+  col += neon(0.) * uMiss * .35 * edge;
+  col = mix(col, bg, smoothstep(10., 40., z));
+  o = vec4(col, 1.);
 }`;
 const FS_TRAIL = `#version 300 es
 precision highp float;
@@ -1382,10 +1449,15 @@ void main(){ vec4 a = texture(uOv, vec2(uv.x, 1. - uv.y)); vec4 b = texture(uPre
 const FS_POST = `#version 300 es
 precision highp float;
 in vec2 uv; out vec4 o;
-uniform sampler2D uTun, uAcc; uniform vec2 uLo, uOut, uShake; uniform vec3 uPal[8];
-uniform float uLock, uDither, uScan, uCrt, uGlow, uFlash;
+uniform sampler2D uTun, uAcc; uniform vec2 uLo, uOut, uShake; uniform vec3 uPal[16];
+uniform float uLock, uDither, uScan, uCrt, uGlow, uFlash, uChroma;
 float bayer(vec2 p){ p = mod(p, 4.); int x = int(p.x), y = int(p.y);
   int m[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return float(m[y * 4 + x]) / 16. - .47; }
+vec3 scene(vec2 lu){
+  vec3 col = texture(uTun, lu).rgb;
+  vec4 ov = texture(uAcc, lu);
+  return col * (1. - ov.a * .9) + ov.rgb;
+}
 void main(){
   vec2 c = uv * 2. - 1.;
   c *= 1. + uCrt * .14 * dot(c, c);
@@ -1393,16 +1465,15 @@ void main(){
   if(u.x < 0. || u.y < 0. || u.x > 1. || u.y > 1.){ o = vec4(0, 0, 0, 1); return; }
   vec2 lp = floor(u * uLo + uShake) + .5;
   vec2 lu = lp / uLo;
-  vec3 col = texture(uTun, lu).rgb;
-  vec4 ov = texture(uAcc, lu);
-  col = col * (1. - ov.a * .85) + ov.rgb;
+  vec2 sp = vec2(uChroma * 2. / uLo.x, 0.);
+  vec3 col = vec3(scene(lu + sp).r, scene(lu).g, scene(lu - sp).b);
   vec3 gsum = vec3(0);
   for(int i = 0; i < 8; i++){ float a = float(i) * .785; vec2 d = vec2(cos(a), sin(a)) * (1.5 + float(i & 1) * 1.5) / uLo; gsum += texture(uAcc, lu + d).rgb; }
   col += gsum / 8. * uGlow;
-  col += uFlash * .35;
+  col += uFlash * .3;
   vec3 d = col + bayer(lp) * uDither * .22;
   float bd = 1e9; vec3 bc = col;
-  for(int i = 0; i < 8; i++){ vec3 e = d - uPal[i]; float dd = dot(e, e); if(dd < bd){ bd = dd; bc = uPal[i]; } }
+  for(int i = 0; i < 16; i++){ vec3 e = d - uPal[i]; float dd = dot(e, e); if(dd < bd){ bd = dd; bc = uPal[i]; } }
   col = mix(col, bc, uLock);
   float f = fract(u.y * uLo.y);
   col *= 1. - uScan * .55 * (1. - sin(f * 3.14159));
@@ -1410,7 +1481,7 @@ void main(){
   o = vec4(col * vig, 1.);
 }`;
 function sh(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) + "\n" + src.split("\n").slice(0, 3).join("\n")); return s; }
+  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 function prog(fs){ const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
   gl.bindAttribLocation(p, 0, "p"); gl.linkProgram(p); if(!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   const U = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
@@ -1428,25 +1499,26 @@ function initGL(){
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   resize();
 }
-let lastRes = -1, lastScale = -1;
+let lastRes = -1, lastPx = -1;
 function resize(){
-  const R = RES[P.res | 0]; W = R.w; H = R.h;
-  const sc = P.scale | 0 || 1;
+  if(!GLX.tun) return;
+  const R = RES[P.res | 0] || RES[1]; W = R.w; H = R.h;
+  const sc = clamp(P.pxScale | 0, 1, 6);
   view.width = W * sc; view.height = H * sc;
-  OV = new Uint8Array(W * H * 4);
-  ["tunT","ovT","accA","accB"].forEach(k => { if(GLX[k]) gl.deleteTexture(GLX[k]); });
+  OV = new Uint8Array(W * H * 4); BK = new Uint8Array(W * H * 4); BUF = OV;
+  ["tunT","ovT","bkT","accA","accB"].forEach(k => { if(GLX[k]) gl.deleteTexture(GLX[k]); });
   GLX.tunT = tex(W, H); GLX.tunF = fbo(GLX.tunT);
-  GLX.ovT = tex(W, H);
+  GLX.ovT = tex(W, H); GLX.bkT = tex(W, H);
   GLX.accA = tex(W, H); GLX.accAF = fbo(GLX.accA); GLX.accB = tex(W, H); GLX.accBF = fbo(GLX.accB);
-  lastRes = P.res; lastScale = P.scale;
+  lastRes = P.res; lastPx = P.pxScale;
 }
 
-/* ---------------- the pixel layer ---------------- */
-let PAL = PALETTES[1].rgb;
-function pset(x, y, c, a){ x |= 0; y |= 0; if(x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4;
-  OV[i] = Math.min(255, OV[i] + c[0] * a); OV[i + 1] = Math.min(255, OV[i + 1] + c[1] * a); OV[i + 2] = Math.min(255, OV[i + 2] + c[2] * a); OV[i + 3] = Math.max(OV[i + 3], 255 * Math.min(1, a)); }
-function pput(x, y, c, a){ x |= 0; y |= 0; if(x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4;
-  OV[i] = c[0] * a; OV[i + 1] = c[1] * a; OV[i + 2] = c[2] * a; OV[i + 3] = 255; }
+/* ---------------- the pixel layers (BUF is the one being drawn: OV front, BK back) ---------------- */
+let PAL = PALETTES[0].rgb, NEON = PALETTES[0].neon;
+function pset(x, y, c, a){ x |= 0; y |= 0; if(x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4, B = BUF;
+  B[i] = Math.min(255, B[i] + c[0] * a); B[i + 1] = Math.min(255, B[i + 1] + c[1] * a); B[i + 2] = Math.min(255, B[i + 2] + c[2] * a); B[i + 3] = Math.max(B[i + 3], 255 * Math.min(1, a)); }
+function pput(x, y, c, a){ x |= 0; y |= 0; if(x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4, B = BUF;
+  B[i] = c[0] * a; B[i + 1] = c[1] * a; B[i + 2] = c[2] * a; B[i + 3] = 255; }
 function line(x0, y0, x1, y1, c, a){
   x0 |= 0; y0 |= 0; x1 |= 0; y1 |= 0;
   if(Math.abs(x1 - x0) > 4 * W || Math.abs(y1 - y0) > 4 * H) return;
@@ -1556,119 +1628,238 @@ function drawBeing(t, cx, cy, r, en, time, detail, dim){
 /* ---------------- one frame ---------------- */
 let tPrev = performance.now(), shake = [0, 0], simT = 0;
 const lvSm = new Float32Array(NT);
+const nc = i => NEON[mod(i | 0, 8)];
+const TRACK_NEON = [2, 5, 6, 4, 1, 0, 3];          // each track's note colour: its neon in the palette
+const tcol = t => NEON[TRACK_NEON[t] % 8];
+function fillTri(ax, ay, bx, by, cx, cy, c, a){
+  const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx))), x1 = Math.min(W - 1, Math.ceil(Math.max(ax, bx, cx)));
+  const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy))), y1 = Math.min(H - 1, Math.ceil(Math.max(ay, by, cy)));
+  if((x1 - x0) * (y1 - y0) > W * H * 0.5) return;
+  const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if(Math.abs(d) < 1e-6) return;
+  for(let y = y0; y <= y1; y++) for(let x = x0; x <= x1; x++){
+    const px = x + 0.5, py = y + 0.5;
+    const l1 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / d, l2 = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / d;
+    if(l1 >= 0 && l2 >= 0 && l1 + l2 <= 1) pput(x, y, c, a);
+  }
+}
+const fillQuad = (A, B, C, D, c, a) => { fillTri(A.x, A.y, B.x, B.y, C.x, C.y, c, a); fillTri(A.x, A.y, C.x, C.y, D.x, D.y, c, a); };
+
+/* sound → sight: the selected track's sound settings also move the picture */
+const SS = { scope:0, glow:0, ripple:0, chroma:0, trail:0, twistJit:0, echo:0, nebula:0, wobble:0, wobRate:0 };
+function coupleSight(){
+  const C = Q.couple, T = TRACKS[sel], k = s => Q[T.id + "_" + s];
+  let idx, cut, res, drv, rel, fb, det, dly, rev, lfoD, lfoR;
+  if(T.kind === "fm"){ idx = k("index") / 2; cut = k("cut"); res = k("res"); drv = k("drive"); rel = k("rel"); fb = k("fb"); det = k("detune"); lfoD = k("lfoDepth"); lfoR = 0.05 * Math.pow(400, k("lfoRate")); }
+  else { idx = k("tone"); cut = 0.5 + k("tone") * 0.5; res = k("snap"); drv = k("drive"); rel = k("decay"); fb = k("snap") * 0.5; det = 0; lfoD = 0; lfoR = 0; }
+  dly = k("dly"); rev = k("rev");
+  SS.scope = Q.scope * (0.55 + C * idx * 0.9);
+  SS.glow = Q.glow * (1 + C * (cut - 0.5) * 0.8);
+  SS.ripple = C * res;
+  SS.chroma = clamp(Q.chroma + C * (drv * 0.6 + det * 0.35), 0, 1.5);
+  SS.trail = clamp(Q.trail + C * (rel - 0.5) * 0.4, 0, 0.95);
+  SS.twistJit = C * fb * 0.12;
+  SS.echo = C * dly;
+  SS.nebula = Q.nebula * (1 + C * rev * 0.8);
+  SS.wobble = C * lfoD; SS.wobRate = lfoR;
+}
+
+/* the sound the picture listens to: Carrier's own mix, or the FM-1's USB audio when it is plugged in as an input */
+function scopeAnalyser(){ return (AUDIOIN.an && (following() || AUDIOIN.always)) ? AUDIOIN.an : analyser; }
+const WAVE = new Float32Array(1024), SPEC = new Uint8Array(512);
+let waveOk = false;
+function readScopes(){
+  const an = scopeAnalyser(); waveOk = false; if(!an) return;
+  an.getFloatTimeDomainData(WAVE); an.getByteFrequencyData(SPEC); waveOk = true;
+  if(an === AUDIOIN.an){   // the FM-1's own sound drives the cosmos when Carrier is following it
+    let lo = 0, hi = 0; for(let i = 1; i < 8; i++) lo += SPEC[i]; for(let i = 100; i < 300; i++) hi += SPEC[i];
+    lo /= 7 * 255; hi /= 200 * 255; AUDIOIN.lo = lo; AUDIOIN.hi = hi;
+  }
+}
+
 function render(now){
-  if(P.res !== lastRes || P.scale !== lastScale) resize();
+  if(P.res !== lastRes || P.pxScale !== lastPx) resize();
   const dt = Math.min(0.05, (now - tPrev) / 1000); tPrev = now; simT += dt;
-  PAL = PALETTES[Q.palette | 0].rgb;
+  const pl = PALETTES[Q.palette | 0] || PALETTES[0]; PAL = pl.rgb; NEON = pl.neon;
   const atime = nowT();
   const beat = 60 / curBpm();
-  // meters → smoothed energies
   followTick(dt);
+  coupleSight();
+  readScopes();
   for(let t = 0; t < NT; t++){ const v = clamp(Math.max(meter.lv[t] * 1.6, FOLLOW.lv[t]), 0, 1.2); lvSm[t] += (v - lvSm[t]) * (v > lvSm[t] ? 0.5 : 0.08); meter.hit[t] *= 0.9; }
+  if(AUDIOIN.an && following()){ lvSm[TI.bass] = Math.max(lvSm[TI.bass], AUDIOIN.lo * 1.4); lvSm[TI.hat] = Math.max(lvSm[TI.hat], AUDIOIN.hi * 3); }
   // the camera
   const playing = (SEQ.playing && AC) || (following() && (FOLLOW.running || performance.now() - FOLLOW.lastNote < 3000));
-  const travel = (playing ? beat : 0.5) > 0 ? dt / beat * Q.speed * (playing ? 1 : 0.25) : 0;
-  CAM.z += travel + GAME.kick * Q.kickPush * dt * 3;
-  const bt = simT * 0.07;
-  CAM.bend[0] = Q.curve * 0.07 * (Math.sin(bt * 1.3) + 0.5 * Math.sin(bt * 2.9 + 1)); CAM.bend[1] = Q.curve * 0.05 * (Math.cos(bt * 1.1) + 0.4 * Math.sin(bt * 3.7));
+  CAM.z += dt / beat * Q.speed * (playing ? 1 : 0.25) + GAME.kick * Q.kickPush * dt * 3;
+  const bt = simT * 0.07, wob = SS.wobble * 0.06 * Math.sin(simT * TAU * SS.wobRate);
+  CAM.bend[0] = Q.curve * 0.07 * (Math.sin(bt * 1.3) + 0.5 * Math.sin(bt * 2.9 + 1)) + wob; CAM.bend[1] = Q.curve * 0.05 * (Math.cos(bt * 1.1) + 0.4 * Math.sin(bt * 3.7)) + wob * 0.6;
   CAM.roll += Q.roll * dt * 0.4 + GAME.snare * 0.02 * Math.sign(Q.roll || 1);
-  CAM.sides = lanesN(); CAM.fov = Q.fov; CAM.twist = Q.twist * 0.25; CAM.round = Q.round;
-  CAM.phase = -Math.PI / 2 - Math.PI / CAM.sides;   // lane 0 sits at the bottom, just left of centre
+  CAM.sides = lanesN(); CAM.fov = Q.fov; CAM.twist = Q.twist * 0.25 + SS.twistJit * Math.sin(simT * 7); CAM.round = Q.round;
+  CAM.phase = -Math.PI / 2 - Math.PI / CAM.sides;   // lane 0 sits at the bottom
   GAME.kick *= Math.pow(0.02, dt); GAME.snare *= Math.pow(0.03, dt); GAME.missFlash *= Math.pow(0.05, dt); GAME.hitPulse *= Math.pow(0.05, dt);
   for(let i = 0; i < 16; i++) GAME.flash[i] *= Math.pow(0.01, dt);
   GAME.evo = Math.max(0, GAME.evo - dt * 0.004);
-  // the ship slides round the rim the short way
   { const N = CAM.sides, tgt = GAME.shipLane + 0.5; let d = mod(tgt - GAME.shipA + N / 2, N) - N / 2; GAME.shipA = mod(GAME.shipA + d * Math.min(1, dt * 18), N); }
-  shake[0] = (GAME.missFlash * 2 + GAME.kick * Q.kickPush * 0.6) * (Math.random() - 0.5); shake[1] = (GAME.missFlash * 2 + GAME.kick * Q.kickPush * 0.6) * (Math.random() - 0.5);
+  const sk = GAME.missFlash * 2 + GAME.kick * Q.kickPush * 0.6;
+  shake[0] = sk * (Math.random() - 0.5); shake[1] = sk * (Math.random() - 0.5);
 
-  OV.fill(0);
   const V = Q.view | 0;
+  // the back layer: the cosmos's objects
+  BUF = BK; BK.fill(0);
+  drawCosmos(atime, V);
+  // the front layer
+  BUF = OV; OV.fill(0);
   if(V === 0) drawRun(atime, beat);
   else if(V === 1) drawColony(simT);
   else drawAlgo(simT);
   if(Q.hud) drawHud(now, atime);
 
   // ---- GL passes
-  const pal = new Float32Array(24); PAL.forEach((c, i) => { pal[i * 3] = c[0] / 255; pal[i * 3 + 1] = c[1] / 255; pal[i * 3 + 2] = c[2] / 255; });
-  // tunnel
+  const pal = new Float32Array(48);
+  PAL.forEach((c, i) => { pal[i * 3] = c[0] / 255; pal[i * 3 + 1] = c[1] / 255; pal[i * 3 + 2] = c[2] / 255; });
+  NEON.forEach((c, i) => { pal[24 + i * 3] = c[0] / 255; pal[24 + i * 3 + 1] = c[1] / 255; pal[24 + i * 3 + 2] = c[2] / 255; });
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, GLX.bkT); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, BK);
   let U = GLX.tun.U; gl.useProgram(GLX.tun.p);
   gl.bindFramebuffer(gl.FRAMEBUFFER, GLX.tunF); gl.viewport(0, 0, W, H);
+  gl.uniform1i(U.uBack, 2);
   gl.uniform2f(U.uRes, W, H); gl.uniform2f(U.uBend, CAM.bend[0], CAM.bend[1]);
   gl.uniform1f(U.uTime, simT); gl.uniform1f(U.uZ, CAM.z); gl.uniform1f(U.uSides, CAM.sides); gl.uniform1f(U.uRound, CAM.round);
   gl.uniform1f(U.uTwist, CAM.twist); gl.uniform1f(U.uFov, CAM.fov); gl.uniform1f(U.uRoll, CAM.roll); gl.uniform1f(U.uKick, GAME.kick);
-  gl.uniform1f(U.uSnare, GAME.snare); gl.uniform1f(U.uEnergy, SEQ.energy); gl.uniform1f(U.uFog, Q.fog); gl.uniform1f(U.uGrid, Q.grid | 0);
+  gl.uniform1f(U.uSnare, GAME.snare); gl.uniform1f(U.uEnergy, following() ? 0.7 : SEQ.energy); gl.uniform1f(U.uFog, Q.fog); gl.uniform1f(U.uGrid, Q.grid | 0);
   gl.uniform1f(U.uMode, V === 0 ? 0 : 1); gl.uniform1f(U.uPhase, CAM.phase); gl.uniform1f(U.uStreak, Q.streaks); gl.uniform1f(U.uMiss, GAME.missFlash);
+  gl.uniform1f(U.uWalls, Q.walls); gl.uniform1f(U.uNeon, Q.neon); gl.uniform1f(U.uStars, Q.stars); gl.uniform1f(U.uNebula, SS.nebula);
+  gl.uniform1f(U.uHat, lvSm[TI.hat]); gl.uniform1f(U.uPad, Math.max(lvSm[TI.pad], lvSm[TI.lead] * 0.4)); gl.uniform1f(U.uRipple, SS.ripple); gl.uniform1f(U.uEcho, SS.echo);
   gl.uniform3fv(U.uPal, pal); gl.uniform1fv(U.uLane, GAME.flash);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  // overlay + trails
-  gl.bindTexture(gl.TEXTURE_2D, GLX.ovT); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, OV);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, GLX.ovT); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, OV);
   U = GLX.trail.U; gl.useProgram(GLX.trail.p);
   gl.bindFramebuffer(gl.FRAMEBUFFER, GLX.accBF); gl.viewport(0, 0, W, H);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, GLX.ovT); gl.uniform1i(U.uOv, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, GLX.accA); gl.uniform1i(U.uPrev, 1);
-  gl.uniform1f(U.uTrail, Q.trail);
+  gl.uniform1f(U.uTrail, SS.trail);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   [GLX.accA, GLX.accB] = [GLX.accB, GLX.accA]; [GLX.accAF, GLX.accBF] = [GLX.accBF, GLX.accAF];
-  // post, to the screen
   U = GLX.post.U; gl.useProgram(GLX.post.p);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, view.width, view.height);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, GLX.tunT); gl.uniform1i(U.uTun, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, GLX.accA); gl.uniform1i(U.uAcc, 1);
   gl.uniform2f(U.uLo, W, H); gl.uniform2f(U.uOut, view.width, view.height); gl.uniform2f(U.uShake, shake[0], shake[1]);
-  gl.uniform3fv(U.uPal, pal); gl.uniform1f(U.uLock, Q.lock); gl.uniform1f(U.uDither, Q.dither); gl.uniform1f(U.uScan, (P.scale | 0) >= 2 ? Q.scan : 0);
-  gl.uniform1f(U.uCrt, Q.crt); gl.uniform1f(U.uGlow, Q.glow);
-  gl.uniform1f(U.uFlash, Math.max(0, 1 - (now - GAME.evolveT) / 500) * 0.8 + GAME.hitPulse * 0.08);
+  gl.uniform3fv(U.uPal, pal); gl.uniform1f(U.uLock, Q.lock); gl.uniform1f(U.uDither, Q.dither); gl.uniform1f(U.uScan, (P.pxScale | 0) >= 2 ? Q.scan : 0);
+  gl.uniform1f(U.uCrt, Q.crt); gl.uniform1f(U.uGlow, SS.glow); gl.uniform1f(U.uChroma, SS.chroma);
+  gl.uniform1f(U.uFlash, Math.max(0, 1 - (now - GAME.evolveT) / 500) * 0.8 + GAME.hitPulse * 0.06);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
 
-function drawRun(atime, beat){
-  const now = atime, N = CAM.sides, zMax = Z_SHIP + Q.travel * Q.speed + 0.5;
-  // beings drift in the tunnel's middle distance
-  if(Q.beings){
+/* ---------------- the cosmos's objects: planets, moons, a pulsar, comets, novas, the beings ---------------- */
+const COSMOS = { comets:[], novas:[] };
+function cosmosRng(i){ return UM.mulberry32(hashi(Q.seed | 0, 7001, i)); }
+function spawnComet(t, vel){
+  if(!Q.comets || COSMOS.comets.length > 14) return;
+  const r = Math.random, side = r() < 0.5;
+  COSMOS.comets.push({ x: side ? -0.1 : 0.15 + r() * 0.7, y: side ? 0.1 + r() * 0.5 : -0.08, vx: (0.25 + r() * 0.35) * (side ? 1 : (r() < 0.5 ? -0.6 : 0.6)), vy: 0.12 + r() * 0.25,
+    t: performance.now(), life: 1.4 + r() * 1.2, c: tcol(t), v: 0.5 + (vel || 0.8) * 0.5 });
+}
+function disc(cx, cy, r, c, a, shadeDir){
+  const x0 = Math.floor(cx - r), x1 = Math.ceil(cx + r), y0 = Math.floor(cy - r), y1 = Math.ceil(cy + r), r2 = r * r;
+  for(let y = y0; y <= y1; y++) for(let x = x0; x <= x1; x++){
+    const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = dx * dx + dy * dy; if(d > r2) continue;
+    // a lit side and a dithered terminator
+    const lit = (dx * shadeDir[0] + dy * shadeDir[1]) / r * 0.5 + 0.5, th = ((x * 3 + y * 5) & 3) / 4;
+    if(lit + 0.15 > th) pput(x, y, c, a * (0.35 + lit * 0.65)); else pput(x, y, PAL[1], a);
+  }
+}
+function ellipse(cx, cy, rx, ry, rot, c, a, from, to){
+  const n = Math.max(16, Math.round((rx + ry) * 0.8)); let px = 0, py = 0;
+  for(let i = 0; i <= n; i++){ const th = (from || 0) + i / n * ((to === undefined ? TAU : to) - (from || 0));
+    const ex = Math.cos(th) * rx, ey = Math.sin(th) * ry, x = cx + ex * Math.cos(rot) - ey * Math.sin(rot), y = cy + ex * Math.sin(rot) + ey * Math.cos(rot);
+    if(i) line(px, py, x, y, c, a); px = x; py = y; }
+}
+function drawCosmos(now, V){
+  const bass = lvSm[TI.bass], kick = GAME.kick, snare = GAME.snare, perc = lvSm[TI.perc];
+  const drift = simT * 0.004, roll = CAM.roll * 0.15;
+  const rot = (x, y) => { const cx = x - W / 2, cy = y - H / 2, c = Math.cos(roll), s = Math.sin(roll); return [W / 2 + cx * c - cy * s, H / 2 + cx * s + cy * c]; };
+  // planets: each with a ring, its moons, a lit side; the bass swells them, the kick throws a nova
+  const np = Q.planets | 0;
+  for(let i = 0; i < np; i++){
+    const r = cosmosRng(i);
+    let x = (0.12 + r() * 0.76 + Math.sin(drift * (1 + i) + i) * 0.03) * W, y = (0.15 + r() * 0.6) * H;
+    [x, y] = rot(x, y);
+    const rad = H * (0.05 + r() * 0.07) * (1 + bass * 0.18 + kick * 0.08), col = nc(Math.floor(r() * 8)), tilt = (r() - 0.5) * 1.2;
+    const sd = [-0.6, -0.8];
+    disc(x, y, rad, col, 0.85, sd);
+    // bands that light with the bass
+    for(let b = 1; b < 4; b++){ const yy = y - rad + b * rad * 0.5; const hw = Math.sqrt(Math.max(0, rad * rad - (yy - y) * (yy - y)));
+      line(x - hw, yy, x + hw, yy, nc(Math.floor(r() * 8)), 0.25 + bass * 0.6); }
+    if(r() < 0.75){ ellipse(x, y, rad * 1.9, rad * 0.45, tilt, nc(Math.floor(r() * 8)), 0.75, Math.PI * 0.95, Math.PI * 2.05); ellipse(x, y, rad * 2.2, rad * 0.55, tilt, PAL[5], 0.35, Math.PI, Math.PI * 2); }
+    const moons = 1 + Math.floor(r() * 3);
+    for(let m = 0; m < moons; m++){ const ma = simT * (0.3 + m * 0.21) * (1 + perc) + m * 2.1, md = rad * (2.4 + m * 0.7);
+      const mx = x + Math.cos(ma) * md, my = y + Math.sin(ma) * md * 0.35; disc(mx, my, Math.max(1, rad * 0.16), perc > 0.5 ? PAL[7] : nc(m + 3), 0.9, sd); }
+    if(i === 0 && kick > 0.85 && !COSMOS.novas.some(n => performance.now() - n.t < 120)) COSMOS.novas.push({ x, y, r: rad, t: performance.now() });
+  }
+  COSMOS.novas = COSMOS.novas.filter(n => { const a = (performance.now() - n.t) / 700; if(a > 1) return false;
+    ellipse(n.x, n.y, n.r * (1.2 + a * 3), n.r * (1.2 + a * 3), 0, nc(2), 0.6 * (1 - a)); return true; });
+  // the pulsar: beams that turn, and flare on the snare
+  { const r = cosmosRng(99); let [x, y] = rot((0.08 + r() * 0.84) * W, (0.1 + r() * 0.3) * H);
+    const ang = simT * 2.2, len = H * (0.12 + snare * 0.35), c = nc(6);
+    for(let k = 0; k < 2; k++){ const a = ang + k * Math.PI; line(x, y, x + Math.cos(a) * len, y + Math.sin(a) * len * 0.5, c, 0.35 + snare * 0.6); }
+    line(x - 3, y, x + 3, y, PAL[7], 1); line(x, y - 3, x, y + 3, PAL[7], 1); }
+  // comets: one per lead note
+  const tn = performance.now();
+  COSMOS.comets = COSMOS.comets.filter(c => { const a = (tn - c.t) / 1000; if(a > c.life) return false;
+    const x = (c.x + c.vx * a) * W, y = (c.y + c.vy * a) * H, f = 1 - a / c.life;
+    for(let i = 0; i < 14; i++){ const tx = x - c.vx * W * i * 0.012, ty = y - c.vy * H * i * 0.012; pset(tx, ty, c.c, c.v * f * (1 - i / 14)); pset(tx + 1, ty, c.c, c.v * f * (1 - i / 14) * 0.5); }
+    pput(x, y, PAL[7], f); return true; });
+  // the beings drift in the cosmos, behind the see-through walls
+  if(Q.beings && V === 0){
     for(let t = 0; t < NT; t++){
       if(P[TRACKS[t].id + "_mute"]) continue;
-      const ang = t / NT * TAU + simT * 0.06 + Math.sin(simT * 0.1 + t) * 0.3;
-      const z = 3.2 + (t % 3) * 1.6 + Math.sin(simT * 0.13 + t * 1.7) * 0.8;
-      const p = proj(ang / TAU * N, z, 0.42 + 0.08 * Math.sin(simT * 0.2 + t), _a);
-      const r = 0.22 * Q.beingSize * p.s * (t === sel ? 1.25 : 1);
-      if(r < 2.5) continue;
-      drawBeing(t, p.x, p.y, r, lvSm[t], simT, false, t !== sel);
+      const th = t / NT * TAU + simT * 0.025 + Math.sin(simT * 0.07 + t) * 0.25;
+      const R = H * (0.36 + 0.08 * Math.sin(simT * 0.05 + t * 1.3));
+      let [x, y] = rot(W / 2 + Math.cos(th) * R * 1.45, H / 2 + Math.sin(th) * R * 0.95);
+      const rr = H * 0.075 * Q.beingSize * (t === sel ? 1.3 : 1);
+      drawBeing(t, x, y, rr, lvSm[t], simT + t, false, t !== sel);
     }
   }
-  // the notes, far to near
+}
+
+/* ---------------- RUN: the tunnel's front layer ---------------- */
+function drawRun(atime, beat){
+  const now = atime, N = CAM.sides, zMax = Z_SHIP + Q.travel * Q.speed + 0.5;
+  drawSpectrumRing(zMax);
   const evs = SEQ.events;
   for(let i = evs.length - 1; i >= 0; i--){
     const e = evs[i];
     if(e.live){ drawLive(e, now, beat, zMax); continue; }
     if(e.judged && e.hit) continue;
     const z = zOf(e.time, now); if(z < 0.35 || z > zMax) continue;
-    const id = TRACKS[e.tr].id, fade = clamp((zMax - z) / 2, 0, 1);
+    const id = TRACKS[e.tr].id, fade = clamp((zMax - z) / 2, 0, 1), c = tcol(e.tr);
     if(e.target){ drawGate(e, z, fade, beat); continue; }
-    if(id === "kick"){ ringAt(z, 1, pc(5), 0.55 * fade, 6); }
-    else if(id === "snare"){ ringAt(z, 0.98, pc(6), 0.5 * fade, 3, true); }
-    else if(id === "hat"){ const l = e.lane; proj(l, z, 1, _a); proj(l, z + 0.12, 1, _b); line(_a.x, _a.y, _b.x, _b.y, pc(4), 0.7 * fade); }
-    else if(id === "perc"){ diamond(e.lane + 0.5, z, 0.72, pc(5), 0.8 * fade); }
+    if(id === "kick"){ ringAt(z, 1, c, 0.85 * fade, 6); ringAt(z, 0.94, c, 0.45 * fade, 6); }
+    else if(id === "snare") ringAt(z, 0.97, c, 0.8 * fade, 3, true);
+    else if(id === "hat"){ proj(e.lane, z, 1, _a); proj(e.lane, z + 0.14, 1, _b); line(_a.x, _a.y, _b.x, _b.y, c, 0.9 * fade); }
+    else if(id === "perc") diamond(e.lane + 0.5, z, 0.72, c, fade, true);
     else if(id === "bass"){ const len = Math.max(0.15, e.dur / beat * Q.speed); proj(e.lane + 0.5, z, 1, _a); proj(e.lane + 0.5, Math.min(zMax, z + len), 1, _b);
-      line(_a.x, _a.y, _b.x, _b.y, pc(5), 0.9 * fade); proj(e.lane + 0.35, z, 1, _c); proj(e.lane + 0.65, z, 1, _d); line(_c.x, _c.y, _d.x, _d.y, pc(6), fade); }
-    else if(id === "pad"){ proj(e.lane + 0.2, z, 0.6, _a); proj(e.lane + 0.8, z, 0.6, _b); line(_a.x, _a.y, _b.x, _b.y, pc(3), 0.6 * fade); }
-    else if(id === "lead"){ diamond(e.lane + 0.5, z, 0.85, pc(4), 0.6 * fade); }
+      line(_a.x, _a.y, _b.x, _b.y, c, fade); proj(e.lane + 0.3, z, 1, _c); proj(e.lane + 0.7, z, 1, _d); line(_c.x, _c.y, _d.x, _d.y, c, fade); proj(e.lane + 0.3, z, 0.96, _c); proj(e.lane + 0.7, z, 0.96, _d); line(_c.x, _c.y, _d.x, _d.y, c, fade * 0.7); }
+    else if(id === "pad"){ proj(e.lane + 0.15, z, 0.6, _a); proj(e.lane + 0.85, z, 0.6, _b); line(_a.x, _a.y, _b.x, _b.y, c, 0.7 * fade); }
+    else diamond(e.lane + 0.5, z, 0.85, c, 0.8 * fade, true);
   }
-  // the judge ring
-  ringAt(Z_SHIP, 1, pc(Q.mode === 1 ? 6 : 4), 0.35 + GAME.hitPulse * 0.5, 1);
-  if(Q.mode === 1 && Q.hud){
+  // the judge ring, and the waveform wrapped round it
+  ringAt(Z_SHIP, 1, PAL[Q.mode === 1 ? 7 : 5], 0.35 + GAME.hitPulse * 0.5, 1);
+  drawScopeRing();
+  drawXY();
+  if(Q.mode === 1 && Q.hud && !following()){
     const sc = UM.SCALES[scaleName()];
-    for(let l = 0; l < N; l++){ proj(l + 0.5, Z_SHIP * 0.93, 1.02, _a); text(NOTE_NAMES[(sc[l] + (Q.root | 0)) % 12], _a.x, _a.y - 2, pc(l === GAME.shipLane ? 7 : 3), 1, "c"); }
+    for(let l = 0; l < N; l++){ proj(l + 0.5, Z_SHIP * 0.93, 1.02, _a); text(NOTE_NAMES[(sc[l] + (Q.root | 0)) % 12], _a.x, _a.y - 2, l === GAME.shipLane ? PAL[7] : PAL[4], 1, "c"); }
   }
-  // shots and bursts
   const tn = performance.now();
-  GAME.shots = GAME.shots.filter(s => { s.z += s.v * 0.016; if(s.z > zMax) return false; proj(GAME.shipA + (s.lane + 0.5 - GAME.shipA), s.z, 0.9, _a); proj(s.lane + 0.5, s.z + 0.3, 0.9, _b); line(_a.x, _a.y, _b.x, _b.y, pc(7), 0.9); return true; });
+  GAME.shots = GAME.shots.filter(s => { s.z += s.v * 0.016; if(s.z > zMax) return false; proj(s.lane + 0.5, s.z, 0.9, _a); proj(s.lane + 0.5, s.z + 0.3, 0.9, _b); line(_a.x, _a.y, _b.x, _b.y, PAL[7], 0.9); return true; });
   GAME.bursts = GAME.bursts.filter(b => {
     const age = (tn - b.t) / 1000; if(age > 0.55) return false;
     proj(b.lane + 0.5, Z_SHIP, 0.95, _a);
     let sd = b.seed;
+    const bc = b.tr !== undefined ? tcol(b.tr) : PAL[b.col];
     for(let i = 0; i < b.n; i++){ sd = (sd * 16807) % 2147483647; const a = (sd / 2147483647) * TAU; sd = (sd * 16807) % 2147483647; const sp = 20 + (sd / 2147483647) * 60;
-      const d = age * sp, x = _a.x + Math.cos(a) * d, y = _a.y + Math.sin(a) * d * 0.8; line(x, y, x - Math.cos(a) * 3, y - Math.sin(a) * 3, pc(b.col), 1 - age / 0.55); }
-    const rr = age * 70; for(let i = 0; i < 16; i++){ const a0 = i / 16 * TAU, a1 = (i + 1) / 16 * TAU; line(_a.x + Math.cos(a0) * rr, _a.y + Math.sin(a0) * rr * 0.7, _a.x + Math.cos(a1) * rr, _a.y + Math.sin(a1) * rr * 0.7, pc(6), 0.6 * (1 - age / 0.55)); }
+      const d = age * sp, x = _a.x + Math.cos(a) * d, y = _a.y + Math.sin(a) * d * 0.8; line(x, y, x - Math.cos(a) * 3, y - Math.sin(a) * 3, i % 3 ? bc : PAL[7], 1 - age / 0.55); }
+    const rr = age * 70; ellipse(_a.x, _a.y, rr, rr * 0.7, 0, bc, 0.7 * (1 - age / 0.55));
     return true; });
   drawShip();
 }
@@ -1676,17 +1867,17 @@ function drawRun(atime, beat){
 function drawLive(e, now, beat, zMax){
   const age = now - e.time; if(age < 0) return;
   const z = Z_SHIP + age / beat * Q.speed * 1.4; if(z > zMax + 2) return;
-  const id = TRACKS[e.tr].id, fade = clamp(1 - (z - Z_SHIP) / (zMax + 2 - Z_SHIP), 0, 1) * (0.5 + e.vel * 0.5);
-  if(id === "kick") ringAt(z, 1, pc(6), 0.8 * fade, 6);
-  else if(id === "snare") ringAt(z, 0.98, pc(7), 0.7 * fade, 3, true);
-  else if(id === "hat"){ proj(e.lane, z, 1, _a); proj(e.lane, z + 0.15, 1, _b); line(_a.x, _a.y, _b.x, _b.y, pc(e.open ? 6 : 4), fade); }
-  else if(id === "perc") diamond(e.lane + 0.5, z, 0.72, pc(5), fade);
-  else if(id === "pad"){ proj(e.lane + 0.15, z, 0.6, _a); proj(e.lane + 0.85, z, 0.6, _b); line(_a.x, _a.y, _b.x, _b.y, pc(4), fade); }
+  const id = TRACKS[e.tr].id, c = tcol(e.tr), fade = clamp(1 - (z - Z_SHIP) / (zMax + 2 - Z_SHIP), 0, 1) * (0.5 + e.vel * 0.5);
+  if(id === "kick"){ ringAt(z, 1, c, 0.9 * fade, 6); ringAt(z, 0.94, c, 0.5 * fade, 6); }
+  else if(id === "snare") ringAt(z, 0.98, c, 0.8 * fade, 3, true);
+  else if(id === "hat"){ proj(e.lane, z, 1, _a); proj(e.lane, z + 0.15, 1, _b); line(_a.x, _a.y, _b.x, _b.y, c, fade); }
+  else if(id === "perc") diamond(e.lane + 0.5, z, 0.72, c, fade, true);
+  else if(id === "pad"){ proj(e.lane + 0.15, z, 0.6, _a); proj(e.lane + 0.85, z, 0.6, _b); line(_a.x, _a.y, _b.x, _b.y, c, fade); }
   else {
-    const c = pc(id === "lead" ? 7 : 5);
     proj(e.lane + 0.1, z, 1, _a); proj(e.lane + 0.9, z, 1, _b); proj(e.lane + 0.9, z, 0.82, _c); proj(e.lane + 0.1, z, 0.82, _d);
-    line(_a.x, _a.y, _b.x, _b.y, c, fade); line(_b.x, _b.y, _c.x, _c.y, c, fade); line(_c.x, _c.y, _d.x, _d.y, c, fade); line(_d.x, _d.y, _a.x, _a.y, c, fade);
-    if(id === "bass"){ proj(e.lane + 0.5, Z_SHIP, 1, _c); proj(e.lane + 0.5, z, 1, _d); line(_c.x, _c.y, _d.x, _d.y, pc(5), fade * 0.7); }
+    fillQuad(_a, _b, _c, _d, c, fade * 0.85);
+    line(_a.x, _a.y, _b.x, _b.y, PAL[7], fade); line(_d.x, _d.y, _c.x, _c.y, PAL[7], fade * 0.6);
+    if(id === "bass"){ proj(e.lane + 0.5, Z_SHIP, 1, _c); proj(e.lane + 0.5, z, 1, _d); line(_c.x, _c.y, _d.x, _d.y, c, fade * 0.7); }
   }
 }
 function ringAt(z, r, c, a, segs, dotted){
@@ -1694,31 +1885,69 @@ function ringAt(z, r, c, a, segs, dotted){
   proj(0, z, r, _a); let px = _a.x, py = _a.y;
   for(let i = 1; i <= n; i++){ proj(i / n * N, z, r, _b); if(!dotted || i % 2) line(px, py, _b.x, _b.y, c, a); px = _b.x; py = _b.y; }
 }
-function diamond(lp, z, r, c, a){
+function diamond(lp, z, r, c, a, solid){
   proj(lp, z, r, _a); const s = Math.max(1.5, _a.s * 0.08);
+  if(solid && s > 2){ const A = { x:_a.x - s, y:_a.y }, B = { x:_a.x, y:_a.y - s }, C = { x:_a.x + s, y:_a.y }, D = { x:_a.x, y:_a.y + s }; fillQuad(A, B, C, D, c, a * 0.8); }
   line(_a.x - s, _a.y, _a.x, _a.y - s, c, a); line(_a.x, _a.y - s, _a.x + s, _a.y, c, a); line(_a.x + s, _a.y, _a.x, _a.y + s, c, a); line(_a.x, _a.y + s, _a.x - s, _a.y, c, a);
 }
+/* the notes to hit: solid, in their track's colour, outlined white — nothing on the walls looks like them */
 function drawGate(e, z, fade, beat){
-  const l = e.lane, near = clamp(1 - (z - Z_SHIP) / 4, 0, 1);
-  const c = pc(e.judged ? 3 : near > 0.85 ? 7 : 6), a = (0.6 + near * 0.4) * fade;
-  proj(l + 0.08, z, 1, _a); proj(l + 0.92, z, 1, _b); proj(l + 0.92, z, 0.8, _c); proj(l + 0.08, z, 0.8, _d);
-  line(_a.x, _a.y, _b.x, _b.y, c, a); line(_b.x, _b.y, _c.x, _c.y, c, a); line(_c.x, _c.y, _d.x, _d.y, c, a); line(_d.x, _d.y, _a.x, _a.y, c, a);
-  // filled with scan lines, brighter as it comes
-  const fills = Math.min(40, Math.ceil(_a.s * 0.22));
-  for(let i = 1; i < fills; i++){ const rr = 0.8 + 0.2 * i / fills; proj(l + 0.1, z, rr, _c); proj(l + 0.9, z, rr, _d); line(_c.x, _c.y, _d.x, _d.y, c, a * (0.35 + near * 0.3)); }
-  // a held note leaves a tail
+  const l = e.lane, near = clamp(1 - (z - Z_SHIP) / 4, 0, 1), c = tcol(e.tr);
+  const a = (0.7 + near * 0.3) * fade;
+  proj(l + 0.06, z, 1, _a); proj(l + 0.94, z, 1, _b); proj(l + 0.94, z, 0.78, _c); proj(l + 0.06, z, 0.78, _d);
+  fillQuad(_a, _b, _c, _d, c, a);
+  const w = near > 0.85 ? PAL[7] : c;
+  line(_a.x, _a.y, _b.x, _b.y, PAL[7], a); line(_b.x, _b.y, _c.x, _c.y, w, a); line(_c.x, _c.y, _d.x, _d.y, PAL[7], a); line(_d.x, _d.y, _a.x, _a.y, w, a);
+  // a marker pointing at the lane from inside, so the note reads at a glance
+  proj(l + 0.5, z, 0.62, _c); proj(l + 0.5, z, 0.74, _d); line(_c.x, _c.y, _d.x, _d.y, PAL[7], a);
   const len = e.dur / beat * Q.speed;
-  if(len > 0.6){ proj(l + 0.5, z, 0.9, _c); proj(l + 0.5, z + len, 0.9, _d); line(_c.x, _c.y, _d.x, _d.y, c, a * 0.6); }
+  if(len > 0.6){ proj(l + 0.5, z, 0.9, _c); proj(l + 0.5, z + len, 0.9, _d); line(_c.x, _c.y, _d.x, _d.y, c, a * 0.8); proj(l + 0.3, z + len, 0.9, _c); proj(l + 0.7, z + len, 0.9, _d); line(_c.x, _c.y, _d.x, _d.y, c, a * 0.6); }
 }
 function drawShip(){
-  const s = GAME.shipA, z = Z_SHIP, c = pc(7), c2 = pc(5);
-  // a solid body first, then the outline over it
-  for(let i = 0; i <= 10; i++){ const u = i / 10; proj(s - 0.4 + u * 0.8, z, 1, _a); proj(s, z + 0.3, 0.95, _b); line(_a.x, _a.y, _b.x, _b.y, pc(3), 1); }
-  proj(s - 0.42, z, 1, _a); proj(s, z - 0.06, 0.86, _b); proj(s + 0.42, z, 1, _c); proj(s, z + 0.35, 0.95, _d);
-  line(_a.x, _a.y, _b.x, _b.y, c, 1); line(_b.x, _b.y, _c.x, _c.y, c, 1); line(_a.x, _a.y, _d.x, _d.y, c2, 0.9); line(_c.x, _c.y, _d.x, _d.y, c2, 0.9);
+  const s = GAME.shipA, z = Z_SHIP, c = PAL[7], c2 = tcol(sel);
+  proj(s - 0.42, z, 1, _a); proj(s, z + 0.32, 0.95, _b); proj(s + 0.42, z, 1, _c); proj(s, z - 0.06, 0.86, _d);
+  fillTri(_a.x, _a.y, _b.x, _b.y, _c.x, _c.y, PAL[1], 1);
+  line(_a.x, _a.y, _d.x, _d.y, c, 1); line(_d.x, _d.y, _c.x, _c.y, c, 1); line(_a.x, _a.y, _b.x, _b.y, c2, 1); line(_c.x, _c.y, _b.x, _b.y, c2, 1);
   proj(s - 0.2, z, 1, _a); proj(s + 0.2, z, 1, _c); line(_a.x, _a.y, _c.x, _c.y, c, 1);
-  // exhaust flicker on the beat
-  const fl = 0.4 + GAME.kick * 0.6; proj(s, z - 0.12, 0.93, _a); proj(s, z - 0.12 - fl * 0.15, 0.97, _b); line(_a.x, _a.y, _b.x, _b.y, pc(6), 0.8);
+  const fl = 0.4 + GAME.kick * 0.6; proj(s, z - 0.12, 0.93, _a); proj(s, z - 0.12 - fl * 0.15, 0.97, _b); line(_a.x, _a.y, _b.x, _b.y, nc(1), 0.9);
+}
+
+/* ---------------- scopes, drawn as wireframe on top ---------------- */
+function drawScopeRing(){
+  if(!waveOk || SS.scope < 0.01) return;
+  const N = CAM.sides, n = 96, amp = SS.scope * 0.5;
+  let px = 0, py = 0, fx = 0, fy = 0;
+  // find a rising zero crossing so the ring stands still on a steady note
+  let o = 0; for(let i = 1; i < 400; i++) if(WAVE[i - 1] < 0 && WAVE[i] >= 0){ o = i; break; }
+  for(let i = 0; i <= n; i++){
+    const v = WAVE[o + (i % n) * 4] || 0;
+    proj(i / n * N, Z_SHIP + 0.02, 1.04 + v * amp, _a);
+    if(i){ line(px, py, _a.x, _a.y, nc(6), 0.9); } else { fx = _a.x; fy = _a.y; }
+    px = _a.x; py = _a.y;
+  }
+}
+function drawSpectrumRing(zMax){
+  if(!waveOk || Q.spectrum < 0.01) return;
+  const N = CAM.sides, n = 64, z = Z_SHIP + (zMax - Z_SHIP) * 0.6;
+  let px = 0, py = 0;
+  for(let i = 0; i <= n; i++){
+    const k = i % n, bin = Math.floor(Math.pow(k / n, 1.8) * 220) + 1, v = SPEC[bin] / 255;
+    proj(i / n * N, z, 0.98 - v * 0.55 * Q.spectrum, _a);
+    if(i) line(px, py, _a.x, _a.y, nc(5), 0.75); px = _a.x; py = _a.y;
+    if(k % 2 === 0){ proj(i / n * N, z, 0.98, _b); line(_a.x, _a.y, _b.x, _b.y, nc(5), 0.3 * v); }
+  }
+}
+function drawXY(){
+  if(!waveOk || Q.xy < 0.01) return;
+  // the vanishing point: where the tunnel's centre lands far away
+  const zf = 14, cx = W / 2 + (Math.cos(CAM.roll) * CAM.fov * CAM.bend[0] * zf - Math.sin(CAM.roll) * CAM.fov * CAM.bend[1] * zf) * H / 2;
+  const cy = H / 2 - (Math.sin(CAM.roll) * CAM.fov * CAM.bend[0] * zf + Math.cos(CAM.roll) * CAM.fov * CAM.bend[1] * zf) * H / 2;
+  const s = H * 0.16 * Q.xy, d = 37;
+  let px = 0, py = 0;
+  for(let i = 0; i < 300; i++){
+    const x = cx + WAVE[i * 2] * s, y = cy - WAVE[i * 2 + d] * s;
+    if(i) line(px, py, x, y, i % 2 ? nc(1) : nc(0), 0.55); px = x; py = y;
+  }
 }
 
 function drawColony(time){
@@ -1745,9 +1974,8 @@ function drawAlgo(time){
   drawBeing(sel, W * 0.78, H * 0.42, H * 0.2, lvSm[sel], time, true, false);
   text(VOICE_NAMES[Q[T.id + "_voice"] | 0], W * 0.78, H * 0.72, pc(6), 1, "c");
   // a scope of the mix
-  if(analyser){ const buf = drawAlgo.buf || (drawAlgo.buf = new Float32Array(512)); analyser.getFloatTimeDomainData(buf);
-    let px = 0, py = 0; const y0 = H - 22, x0 = W * 0.06, w = W * 0.88;
-    for(let i = 0; i < 128; i++){ const x = x0 + i / 127 * w, y = y0 - buf[i * 4] * 8; if(i) line(px, py, x, y, pc(5), 0.9); px = x; py = y; } }
+  if(waveOk){ let px = 0, py = 0; const y0 = H - 22, x0 = W * 0.06, w = W * 0.88;
+    for(let i = 0; i < 128; i++){ const x = x0 + i / 127 * w, y = y0 - WAVE[i * 4] * 8; if(i) line(px, py, x, y, nc(6), 0.9); px = x; py = y; } }
 }
 /* the DX algorithm as boxes: carriers on the floor, modulators stacked above what they modulate */
 function drawAlgDiagram(alg, x0, y0, w, h, big){
@@ -1798,19 +2026,20 @@ function drawHud(now, atime){
   const T = TRACKS[sel], pg = PAGES[page];
   const hdr = pg.btn + "·" + pg.name + "  " + (sel + 1) + " " + T.name + (T.kind === "fm" ? "  A" + ((Q[T.id + "_alg"] | 0) + 1) : "");
   text(hdr, 3, 2, pc(now - pageFlash < 400 ? 7 : 5), 1, "l", true);
-  text(WORLDS[worldPending >= 0 ? worldPending : world].name + (worldPending >= 0 ? "»" : ""), W - 3, 2, pc(5), 1, "r", true);
+  const mchip = fm1.isRemote() ? "REMOTE  " : following() ? "FOLLOW  " : "";
+  text(mchip + WORLDS[worldPending >= 0 ? worldPending : world].name + (worldPending >= 0 ? "»" : ""), W - 3, 2, mchip ? nc(1) : pc(5), 1, "r", true);
   // K1–K4, one row of four at the top (as the FM-1's knobs sit)
   for(let i = 0; i < 4; i++){
     const x = 3 + i * (cw + 1), y = 9, k = keys[i];
     rect(x, y, cw, 14, pc(0), 0.85, true);
     const hot = now - knobFlash[i] < 350;
-    const c = pc(hot ? 7 : 4);
+    const c = hot ? PAL[7] : nc(i);
     line(x, y, x + cw - 1, y, c, 1); line(x, y + 13, x + cw - 1, y + 13, pc(2), 1);
     if(!k){ text("--", x + cw / 2, y + 4, pc(2), 1, "c"); continue; }
     const s = SK[k], v = Q[k], u = (v - s.min) / (s.max - s.min || 1);
     text("K" + (i + 1) + " " + (s.short || s.label), x + 2, y + 2, pc(hot ? 7 : 5));
     text(fmtVal(s, P[k]), x + cw - 2, y + 7, pc(6), 1, "r");
-    rect(x + 2, y + 9, Math.max(1, Math.round((cw - 30) * u)), 2, Drive && Drive.isModulated(k) ? pc(7) : pc(5), 1, true);
+    rect(x + 2, y + 9, Math.max(1, Math.round((cw - 30) * u)), 2, Drive && Drive.isModulated(k) ? PAL[7] : nc(i), 1, true);
   }
   // the bottom: score, combo, the arc
   const yb = H - 8;
@@ -1850,7 +2079,9 @@ const fm1 = UnlimiterFM1.create({
     if(kind === "bend"){ bendNow = v; GAME.bendT = performance.now(); }
     if(kind === "mod"){ modWheel = v; }
     if(kind === "pressure"){ pressure = v; }
+    if(kind === "master"){ setP("master", v * 1.2); }
   },
+  onRemote: on => { if(on){ FOLLOW.active = false; FOLLOW.auto = false; hideHint(); toast("FM-1 REMOTE — THE PANEL PLAYS CARRIER"); initAudio(); } else toast("FM-1 REMOTE OFF"); },
   onClock: (kind, bpm) => {
     if(kind === "tick" && bpm > 30 && link.followClock) SEQ.clockBpm += ((bpm) - SEQ.clockBpm) * (SEQ.clockBpm ? 0.08 : 1);
     // the FM-1's transport only drives Carrier's own generator when asked: a self-playing firmware (PERF-1)
@@ -1893,7 +2124,7 @@ function onChanged(key){
   if(key === "scale" || key === "root") CAM.sides = lanesN();
   if(key === "mode" || key.endsWith("_alg")) refreshLegend();
   if(key.endsWith("_mute")) markTrackGroup();
-  if(key === "res" || key === "scale") resize();
+  if(key === "res" || key === "pxScale") resize();
   $("modeBtn").textContent = P.mode ? "PLAY" : "AUTO"; $("modeBtn").classList.toggle("on", !!P.mode);
 }
 function slider(parent, s){
@@ -1929,25 +2160,35 @@ function buildSidebar(){
   btnrow(gp, [["New seed", () => { setP("seed", 1 + Math.floor(Math.random() * 998)); SEQ.motif = {}; SEQ.acid = {}; toast("SEED " + P.seed); }], ["Mutate all", () => TRACKS.forEach((T, t) => mutate(t, 0.4, true))], ["Reset world", () => applyWorld(world, true)]]);
   slider(gp, SK.seed);
   note(gp, "A world sets tempo, key, the drum patterns, every track's voice and style, the palette and the tunnel. The FM-1's <b>PRESETS</b> encoder steps through them; while playing it changes on the next bar.");
-  // link
+  // link: three ways the FM-1 and Carrier work together
   const gl_ = $("g-link");
   fm1.mountPanel($("fm1host"));
-  note(gl_, "The panel under the screen is the FM-1: it lights with what arrives, and works with the mouse (drag or scroll the encoders, click the buttons and keys). <b>Connect FM-1</b> asks the browser for MIDI. Keys are notes on every firmware.");
-  const mk = (label, html) => { const r = document.createElement("div"); r.className = "row"; r.innerHTML = "<label>" + label + "</label><div class='ctl'>" + html + "</div>"; gl_.appendChild(r); return r.querySelector("select,input"); };
-  const srcSel = mk("The music comes from", "<select><option value=auto>auto — follow the FM-1 when it plays</option><option value=carrier>Carrier's generator</option><option value=fm1>the FM-1 (follow its notes)</option></select>");
+  const modeBox = document.createElement("div"); modeBox.className = "linkmode"; gl_.appendChild(modeBox);
+  linkModeEl = modeBox;
+  note(gl_, "<b>1 · REMOTE — play Carrier from the whole FM-1</b> (PERF-1 firmware). Press <b>Connect FM-1</b>, then on the FM-1 <b>hold SEL and press GLO</b>. The FM-1 goes quiet and shows PLAYING THE BROWSER: every knob, button and key now drives Carrier, MASTER sets Carrier's volume, and Carrier lights the FM-1's buttons (the page you're on, PLAY, REC) and the keys of the next note to hit. SEL + GLO again gives the FM-1 back.");
+  note(gl_, "<b>2 · FOLLOW — Carrier draws the FM-1's own music.</b> Leave PERF-1 playing with MIDI out on. Its notes stream in (pad ch 1, pluck 2, bass 3, acid 4, drums 10) and Carrier stops its own generator and visualises them: notes launch from your ring, drums push the tunnel, the beings and planets pulse. Pick the FM-1 under <b>Its audio</b> to have the scopes and the cosmos follow its actual sound too.");
+  note(gl_, "<b>3 · KEYS</b> — any other firmware or keyboard: its keys play the selected track and the lanes; the knobs stay on the FM-1.");
+  const mk = (label, html, parent) => { const r = document.createElement("div"); r.className = "row"; r.innerHTML = "<label>" + label + "</label><div class='ctl'>" + html + "</div>"; (parent || gl_).appendChild(r); return r.querySelector("select,input"); };
+  const srcSel = mk("Music from", "<select><option value=auto>auto (follow when it plays)</option><option value=carrier>Carrier's generator</option><option value=fm1>the FM-1 (follow)</option></select>");
   srcSel.onchange = () => { link.source = srcSel.value; FOLLOW.auto = false; if(link.source === "fm1" && SEQ.playing) stop(); toast(following() ? "FOLLOWING THE FM-1" : "CARRIER PLAYS"); };
-  const dbl = mk("…and Carrier plays along", "<input type=checkbox>"); dbl.onchange = () => { link.double = dbl.checked; initAudio(); };
-  const outSel = mk("Notes to FM-1", "<select><option value=0>off</option><option value=1>the selected track</option><option value=2>every track (ch 1–7)</option></select>");
-  outSel.onchange = () => { link.out = +outSel.value; };
+  const ain = mk("Its audio", "<select><option value=''>off</option></select>");
+  const fillAin = async () => { const list = await listAudioInputs(); const cur = ain.value; ain.innerHTML = "<option value=''>off</option>";
+    list.forEach(d => { const o = document.createElement("option"); o.value = d.deviceId || "default"; o.textContent = d.label || "audio input"; ain.appendChild(o); }); ain.value = cur; };
+  ain.onfocus = fillAin; ain.onpointerdown = fillAin; fillAin();
+  ain.onchange = async () => { try { const l = await setAudioInput(ain.value); toast(l ? "LISTENING: " + l.slice(0, 24) : "AUDIO IN OFF"); fillAin(); } catch(e){ toast("AUDIO IN REFUSED"); } };
+  const alw = mk("…drives the scopes always", "<input type=checkbox>"); alw.onchange = () => { AUDIOIN.always = alw.checked; };
+  const dbl = mk("Carrier plays along", "<input type=checkbox>"); dbl.onchange = () => { link.double = dbl.checked; initAudio(); };
   const clk = mk("Follow its tempo", "<input type=checkbox checked>"); clk.onchange = () => { link.followClock = clk.checked; if(!clk.checked) SEQ.clockBpm = 0; };
-  const trn = mk("…and its start/stop", "<input type=checkbox>"); trn.onchange = () => { link.followTransport = trn.checked; };
-  const sclk = mk("Send clock", "<input type=checkbox>"); sclk.onchange = () => { link.sendClock = sclk.checked; };
-  const prm = mk("Its knobs → here", "<input type=checkbox checked>"); prm.onchange = () => { link.params = prm.checked; };
-  const pts = mk("…on the selected track", "<input type=checkbox checked>"); pts.onchange = () => { link.paramsToSel = pts.checked; };
-  const base = mk("First key", "<input type=number min=0 max=100 value=" + fm1.base + ">"); base.onchange = () => { fm1.base = +base.value; };
-  btnrow(gl_, [["Learn all controls", () => { fm1.connect(); fm1.learnAll(); }], ["Skiff REMOTE map", () => { fm1.bindSkiffRemote(16); toast("REMOTE ON CH 16"); }], ["Forget learned", () => fm1.clearBindings()]]);
-  note(gl_, "<b>Following the FM-1</b>: a self-playing firmware such as PERF-1 sends every note it plays (pad ch 1, pluck 2, bass 3, acid 4, drums 10). In <b>auto</b>, once its notes stream in, Carrier stops its own generator and draws the FM-1's music instead: each note launches from your ring down its lane, the drums push and twist the tunnel, and the beings pulse with their parts. <b>…and Carrier plays along</b> doubles them on Carrier's FM voices.");
-  note(gl_, "<b>Its knobs → here</b>: with Skiff (MENU › MIDI › CC OUT ON) or JIANT (MENU › CONTROL › MIDI OUT ALL) the FM-1 sends what its own knobs change — attack, cutoff, level, sends — and Carrier moves the same thing on its track, so the hardware and the tunnel turn together. <b>Learn all</b> walks through every encoder and button: move each on the FM-1 (or Skip). Whatever it sends — a CC, an NRPN, a note — becomes that control, and the pages below work from the hardware. <b>Notes to FM-1</b> plays the generator on the unit's own engines, timed with the sound. Its USB audio can drive the visuals too: pick it as Drive's audio input.");
+  // advanced: other firmwares, learn, MIDI out
+  const adv = document.createElement("details"); adv.className = "adv"; adv.innerHTML = "<summary>Advanced — other firmwares, learn, MIDI out</summary>"; gl_.appendChild(adv);
+  const trn = mk("Its start/stop", "<input type=checkbox>", adv); trn.onchange = () => { link.followTransport = trn.checked; };
+  const outSel = mk("Notes to FM-1", "<select><option value=0>off</option><option value=1>the selected track</option><option value=2>every track (ch 1–7)</option></select>", adv);
+  outSel.onchange = () => { link.out = +outSel.value; };
+  const sclk = mk("Send clock", "<input type=checkbox>", adv); sclk.onchange = () => { link.sendClock = sclk.checked; };
+  const prm = mk("Its parameters → here", "<input type=checkbox checked>", adv); prm.onchange = () => { link.params = prm.checked; };
+  const ck = mk("Click a control to learn", "<input type=checkbox>", adv); ck.onchange = () => { fm1.setClickLearn(ck.checked); if(ck.checked) fm1.connect(); };
+  btnrow(adv, [["Learn every control", () => { fm1.connect(); fm1.learnAll(); }], ["Forget learned", () => fm1.clearBindings()]]);
+  note(adv, "For firmwares without REMOTE. <b>Its parameters → here</b>: Skiff (CC OUT ON) and JIANT (MIDI OUT ALL) send what their own knobs change — attack, cutoff, level, sends — and Carrier moves the same thing on the selected track. <b>Learn</b> binds a control here to a CC or NRPN a controller sends when you move it; notes are never learned (they're music), and anything already streaming when learn starts is ignored. Learned controls show as chips under the panel; click one to forget it. <b>Notes to FM-1</b> plays Carrier's generator on the unit's own engines.");
   // pages
   const gpg = $("g-pages"); const pm = document.createElement("div"); pm.className = "pagemap";
   const fams = {}; PAGES.forEach(p => (fams[p.btn] = fams[p.btn] || []).push(p));
@@ -1963,8 +2204,8 @@ function buildSidebar(){
   note($("g-music"), "Auto-DJ runs the arc — intro, groove, break, build, drop — and each section brings tracks in and out. Off, every track plays and Energy alone sets the density.");
   byGrp.space.forEach(s => slider($("g-space"), s));
   byGrp.tunnel.forEach(s => slider($("g-tunnel"), s));
-  byGrp.beings.forEach(s => slider($("g-beings"), s));
-  note($("g-beings"), "One being per track, after JIANT's thermal organisms: four isotherms, cold membrane to hot core. Spikes come from the FM index, their length from feedback, lobes from the ratio, a nucleus per carrier in the algorithm; it swells and heats as its track plays. <b>SAVE</b> (or Mutate) changes the being and its sound together.");
+  byGrp.cosmos.forEach(s => slider($("g-beings"), s));
+  note($("g-beings"), "The tunnel runs through a cosmos that plays along: the nebula breathes with the pad and the reverb, stars twinkle on the hats and stream with the energy, planets swell with the bass and flare on the kick, a pulsar fires on the snare, moons blink on the perc, and each lead note throws a comet. One being per track, after JIANT's thermal organisms: four isotherms, cold membrane to hot core. Spikes come from the FM index, their length from feedback, lobes from the ratio, a nucleus per carrier in the algorithm; it swells and heats as its track plays. <b>SAVE</b> (or Mutate) changes the being and its sound together.");
   byGrp.view.forEach(s => slider($("g-view"), s));
   // tracks
   const tg = $("trackGroups");
@@ -2026,11 +2267,42 @@ function frameBody(now){
     if(SEQ.playing && AC) C.beats = (SEQ.step - (SEQ.stepTime - AC.currentTime) / stepSec()) / 4; }
   if(node){ for(let t = 0; t < NT; t++) sendPatch(t); if(++frameN - lastSpace > 6){ lastSpace = frameN; applySpace(); } }
   render(now);
+  if(SEQ.playing || following() || fm1.isRemote()) hideHint();
+  if(fm1.isRemote() && frameN % 4 === 0) remoteLights();
+  if(linkModeEl && frameN % 15 === 0) paintLinkMode();
   // the sidebar's meters
   if(frameN % 3 === 0) TRACKS.forEach((T, t) => { const d = $("grp-" + T.id); if(d) d.querySelector(".tmeter i").style.width = Math.min(100, lvSm[t] * 100) + "%"; });
   if(frameN % 20 === 0) setStatus((SEQ.playing ? "▶ " : "■ ") + WORLDS[world].name + " · " + curBpm().toFixed(1) + " bpm · " + scaleName() + " " + NOTE_NAMES[Q.root | 0] + " · " + lanesN() + " lanes · "
     + (Q.mode ? "PLAY" : "AUTO") + " · hits " + GAME.hits + " / miss " + GAME.misses + (fm1.state.access ? " · FM-1 " + (fm1.state.firmware || "linked") : "")
     + (ERRORS.length ? " · ⚠ " + ERRORS[ERRORS.length - 1] : ""));
+}
+
+function hideHint(){ const h = $("startHint"); if(h && !h.classList.contains("hidden")) h.classList.add("hidden"); }
+/* the FM-1's lights in REMOTE: the page's button, PLAY while playing, REC in PLAY mode; the keys of the next note to hit
+   (every octave of its lane), or the scale's keys when nothing is coming */
+const BTN_BIT = id => 1 << UnlimiterFM1.BUTTONS.indexOf(id);
+function remoteLights(){
+  let b = BTN_BIT(PAGES[page].btn);
+  if(SEQ.playing) b |= BTN_BIT("PLAY");
+  if(Q.mode) b |= BTN_BIT("REC");
+  let k = 0;
+  const sc = UM.SCALES[scaleName()], root = Q.root | 0;
+  let lane = -1;
+  if(SEQ.playing && AC){ const now = AC.currentTime, win = 60 / curBpm(); let best = null;
+    for(const e of SEQ.events) if(e.target && !e.judged && e.time > now - 0.05 && e.time < now + win && (!best || e.time < best.time)) best = e;
+    if(best) lane = best.lane; }
+  for(let i = 0; i < 27; i++){ const pc_ = mod(53 + i - root, 12), deg = sc.indexOf(pc_);
+    if(lane >= 0 ? deg === lane : (!SEQ.playing && deg >= 0)) k |= 1 << i; }
+  fm1.remoteLights(b, k);
+}
+let linkModeEl = null;
+function paintLinkMode(){
+  const st = fm1.state, rem = fm1.isRemote(), fol = following();
+  const [cls, t1, t2] = rem ? ["on", "REMOTE", "the FM-1's whole panel is playing Carrier"]
+    : fol ? ["on", "FOLLOW", "drawing the FM-1's own music" + (AUDIOIN.an ? " and its sound" : "")]
+    : st.access ? ["", "KEYS", st.inputs.some(i => /fm-?1|m-?vave/i.test(i.name || "")) ? "FM-1 connected — hold SEL + press GLO on it for REMOTE" : "connected — no FM-1 found among the MIDI inputs"]
+    : ["", "NOT CONNECTED", "press Connect FM-1 under the screen"];
+  linkModeEl.className = "linkmode " + cls; linkModeEl.innerHTML = "<b>" + t1 + "</b> " + t2;
 }
 
 /* ---------------- keyboard ---------------- */
