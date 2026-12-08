@@ -1072,6 +1072,51 @@ function laneOfNote(note){
   sc.forEach((v, i) => { const d = Math.min(Math.abs(v - pc), 12 - Math.abs(v - pc)); if(d < bd){ bd = d; best = i; } });
   return best;
 }
+/* ---------------- following the FM-1: its own music, drawn ----------------
+   A self-playing firmware (PERF-1) streams every note it plays. Those are not keys to hit; they ARE the music.
+   In auto, a stream (several notes a second, on two or more channels) switches Carrier to follow it. */
+const FOLLOW = { active:false, auto:false, recent:[], lastNote:0, running:false, lv:new Float32Array(NT) };
+const nowT = () => AC ? AC.currentTime : simT;
+function following(){ return link.source === "fm1" || (link.source === "auto" && FOLLOW.active); }
+function routeKey(note, vel, down, ch, src){
+  if(src === "ui"){ if(down) keyDown(note, vel); else keyUp(note); return; }      // the panel and the computer keyboard are always keys
+  const t = performance.now();
+  if(down){ FOLLOW.recent.push([t, ch]); while(FOLLOW.recent.length && FOLLOW.recent[0][0] < t - 2000) FOLLOW.recent.shift(); FOLLOW.lastNote = t; }
+  if(link.source === "auto" && !FOLLOW.active && down){
+    const chans = new Set(FOLLOW.recent.map(r => r[1]));
+    if(FOLLOW.recent.length >= 8 && chans.size >= 2){ FOLLOW.active = true; FOLLOW.auto = true; if(SEQ.playing) stop(); toast("THE FM-1 IS PLAYING — FOLLOWING IT"); }
+  }
+  if(following()){ if(down) liveNote(note, vel, ch); return; }
+  if(down) keyDown(note, vel); else keyUp(note);
+}
+function liveTrack(note, ch){
+  if(ch === 10){
+    if(note === 35 || note === 36) return TI.kick;
+    if(note === 38 || note === 39 || note === 40) return TI.snare;
+    if(note === 42 || note === 44 || note === 46) return TI.hat;
+    return TI.perc;
+  }
+  return ({ 1:TI.pad, 2:TI.perc, 3:TI.bass, 4:TI.lead })[ch] ?? TI.lead;
+}
+function liveNote(note, vel, ch){
+  const t = liveTrack(note, ch), T = TRACKS[t], now = nowT();
+  const lane = T.kind === "drum" && ch === 10 ? Math.floor(Math.random() * lanesN()) : laneOfNote(note);
+  const e = { tr:t, note, vel, lane, time:now, dur:0.25, live:true, judged:true, hit:true, target: t === sel, open: note === 46 };
+  SEQ.events.push(e);
+  if(SEQ.events.length > 500) SEQ.events.splice(0, SEQ.events.length - 500);
+  FOLLOW.lv[t] = Math.max(FOLLOW.lv[t], 0.35 + vel * 0.7); meter.hit[t] = 1;
+  if(T.id === "kick") GAME.kick = 1;
+  if(T.id === "snare") GAME.snare = 1;
+  GAME.flash[lane % 16] = Math.max(GAME.flash[lane % 16], T.kind === "fm" ? 0.9 : 0.4);
+  if(t === sel || T.id === "lead"){ GAME.shipLane = lane; spawnBurst(e, 0); GAME.hitPulse = 1; }
+  if(link.double && node) node.port.postMessage({ t:"now", tr:t, note: T.kind === "drum" && ch === 10 ? note : note, vel, dur: T.kind === "fm" ? 0.3 : 0.2, open: note === 46, variant:Q[T.id + "_variant"] | 0 });
+}
+function followTick(dt){
+  for(let t = 0; t < NT; t++) FOLLOW.lv[t] *= Math.pow(0.02, dt);
+  if(FOLLOW.auto && FOLLOW.active && performance.now() - FOLLOW.lastNote > 6000){ FOLLOW.active = false; FOLLOW.auto = false; toast("FM-1 QUIET — CARRIER PLAYS"); }
+  if(following()){ const now = nowT(); if(SEQ.events.length && SEQ.events[0].time < now - 6) SEQ.events = SEQ.events.filter(e => e.time > now - 6); }
+}
+
 /* a key, from the FM-1, the panel or the computer keyboard */
 function keyDown(note, vel){
   initAudio().then(() => {});
@@ -1515,12 +1560,13 @@ function render(now){
   if(P.res !== lastRes || P.scale !== lastScale) resize();
   const dt = Math.min(0.05, (now - tPrev) / 1000); tPrev = now; simT += dt;
   PAL = PALETTES[Q.palette | 0].rgb;
-  const atime = AC ? AC.currentTime : simT;
+  const atime = nowT();
   const beat = 60 / curBpm();
   // meters → smoothed energies
-  for(let t = 0; t < NT; t++){ const v = clamp(meter.lv[t] * 1.6, 0, 1.2); lvSm[t] += (v - lvSm[t]) * (v > lvSm[t] ? 0.5 : 0.08); meter.hit[t] *= 0.9; }
+  followTick(dt);
+  for(let t = 0; t < NT; t++){ const v = clamp(Math.max(meter.lv[t] * 1.6, FOLLOW.lv[t]), 0, 1.2); lvSm[t] += (v - lvSm[t]) * (v > lvSm[t] ? 0.5 : 0.08); meter.hit[t] *= 0.9; }
   // the camera
-  const playing = SEQ.playing && AC;
+  const playing = (SEQ.playing && AC) || (following() && (FOLLOW.running || performance.now() - FOLLOW.lastNote < 3000));
   const travel = (playing ? beat : 0.5) > 0 ? dt / beat * Q.speed * (playing ? 1 : 0.25) : 0;
   CAM.z += travel + GAME.kick * Q.kickPush * dt * 3;
   const bt = simT * 0.07;
@@ -1593,6 +1639,7 @@ function drawRun(atime, beat){
   const evs = SEQ.events;
   for(let i = evs.length - 1; i >= 0; i--){
     const e = evs[i];
+    if(e.live){ drawLive(e, now, beat, zMax); continue; }
     if(e.judged && e.hit) continue;
     const z = zOf(e.time, now); if(z < 0.35 || z > zMax) continue;
     const id = TRACKS[e.tr].id, fade = clamp((zMax - z) / 2, 0, 1);
@@ -1624,6 +1671,23 @@ function drawRun(atime, beat){
     const rr = age * 70; for(let i = 0; i < 16; i++){ const a0 = i / 16 * TAU, a1 = (i + 1) / 16 * TAU; line(_a.x + Math.cos(a0) * rr, _a.y + Math.sin(a0) * rr * 0.7, _a.x + Math.cos(a1) * rr, _a.y + Math.sin(a1) * rr * 0.7, pc(6), 0.6 * (1 - age / 0.55)); }
     return true; });
   drawShip();
+}
+/* a note the FM-1 played: it launches from the ring and flies away down its lane */
+function drawLive(e, now, beat, zMax){
+  const age = now - e.time; if(age < 0) return;
+  const z = Z_SHIP + age / beat * Q.speed * 1.4; if(z > zMax + 2) return;
+  const id = TRACKS[e.tr].id, fade = clamp(1 - (z - Z_SHIP) / (zMax + 2 - Z_SHIP), 0, 1) * (0.5 + e.vel * 0.5);
+  if(id === "kick") ringAt(z, 1, pc(6), 0.8 * fade, 6);
+  else if(id === "snare") ringAt(z, 0.98, pc(7), 0.7 * fade, 3, true);
+  else if(id === "hat"){ proj(e.lane, z, 1, _a); proj(e.lane, z + 0.15, 1, _b); line(_a.x, _a.y, _b.x, _b.y, pc(e.open ? 6 : 4), fade); }
+  else if(id === "perc") diamond(e.lane + 0.5, z, 0.72, pc(5), fade);
+  else if(id === "pad"){ proj(e.lane + 0.15, z, 0.6, _a); proj(e.lane + 0.85, z, 0.6, _b); line(_a.x, _a.y, _b.x, _b.y, pc(4), fade); }
+  else {
+    const c = pc(id === "lead" ? 7 : 5);
+    proj(e.lane + 0.1, z, 1, _a); proj(e.lane + 0.9, z, 1, _b); proj(e.lane + 0.9, z, 0.82, _c); proj(e.lane + 0.1, z, 0.82, _d);
+    line(_a.x, _a.y, _b.x, _b.y, c, fade); line(_b.x, _b.y, _c.x, _c.y, c, fade); line(_c.x, _c.y, _d.x, _d.y, c, fade); line(_d.x, _d.y, _a.x, _a.y, c, fade);
+    if(id === "bass"){ proj(e.lane + 0.5, Z_SHIP, 1, _c); proj(e.lane + 0.5, z, 1, _d); line(_c.x, _c.y, _d.x, _d.y, pc(5), fade * 0.7); }
+  }
 }
 function ringAt(z, r, c, a, segs, dotted){
   const N = CAM.sides, n = N * Math.max(1, segs | 0);
@@ -1750,7 +1814,8 @@ function drawHud(now, atime){
   }
   // the bottom: score, combo, the arc
   const yb = H - 8;
-  text((Q.mode ? "PLAY " : "AUTO ") + Math.round(GAME.score), 3, yb, pc(6), 1, "l", true);
+  if(following()) text("FOLLOWING FM-1", 3, yb, pc(7), 1, "l", true);
+  else text((Q.mode ? "PLAY " : "AUTO ") + Math.round(GAME.score), 3, yb, pc(6), 1, "l", true);
   if(GAME.combo > 1) text(GAME.combo + "×", 3, yb - 7, pc(GAME.combo > 16 ? 7 : 5), 1, "l", true);
   const bar = SEQ.playing ? SEQ.bar : 0;
   text((Q.auto ? SEQ.section + " " + (SEQ.secBar + 1) + "/" + SEQ.secLen : "BAR " + (bar + 1)) + "  " + curBpm().toFixed(0), W - 3, yb, pc(5), 1, "r", true);
@@ -1766,20 +1831,20 @@ function drawHud(now, atime){
   const ea = (now - GAME.evolveT) / 1600;
   if(ea < 1) text("EVOLVE " + GAME.level, W / 2, H * 0.28, pc(7), 2, "c", true);
   if(now - algFlash < 1500 && T.kind === "fm" && (Q.view | 0) !== 2){ rect(W - 70, 26, 66, 52, pc(0), 0.9, true); drawAlgDiagram(Q[T.id + "_alg"] | 0, W - 64, 34, 54, 38, false); text("ALG " + ((Q[T.id + "_alg"] | 0) + 1), W - 37, 28, pc(6), 1, "c"); }
-  if(!SEQ.playing) text("PRESS PLAY", W / 2, H / 2 - 3, pc(7), 1, "c", true);
+  if(!SEQ.playing && !following()) text("PRESS PLAY", W / 2, H / 2 - 3, pc(7), 1, "c", true);
 }
 
 /* =====================================================================
    the FM-1 link
    ===================================================================== */
-const link = { out:0, sendClock:false, followClock:true, params:true, paramsToSel:true };
+const link = { out:0, sendClock:false, followClock:true, followTransport:false, params:true, paramsToSel:true, source:"auto", double:false };
 /* nothing arriving over MIDI may take the frame loop down with it */
 const ERRORS = [];
 function guard(where, fn){ try { return fn(); } catch(e){ ERRORS.push(where + ": " + (e && e.message || e)); if(ERRORS.length > 20) ERRORS.shift(); console.error("[carrier] " + where, e); } }
 const fm1 = UnlimiterFM1.create({
   onEncoder: (id, steps) => guard("encoder " + id, () => onEncoder(id, steps)),
   onButton: (id, down) => guard("button " + id, () => onButton(id, down)),
-  onKey: (note, vel, down) => guard("key", () => { if(down) keyDown(note, vel); else keyUp(note); }),
+  onKey: (note, vel, down, ch, src) => guard("key", () => routeKey(note, vel, down, ch, src)),
   onParam: (name, v, ch) => guard("param " + name, () => onParam(name, v, ch)),
   onExpr: (kind, v) => {
     if(kind === "bend"){ bendNow = v; GAME.bendT = performance.now(); }
@@ -1788,8 +1853,12 @@ const fm1 = UnlimiterFM1.create({
   },
   onClock: (kind, bpm) => {
     if(kind === "tick" && bpm > 30 && link.followClock) SEQ.clockBpm += ((bpm) - SEQ.clockBpm) * (SEQ.clockBpm ? 0.08 : 1);
-    if(kind === "start" && link.followClock){ initAudio().then(() => { if(!SEQ.playing) start(); }); }
-    if(kind === "stop" && link.followClock && SEQ.playing) stop();
+    // the FM-1's transport only drives Carrier's own generator when asked: a self-playing firmware (PERF-1)
+    // starts and stops from its buttons, and that used to stop Carrier under you
+    if(kind === "start" && link.followTransport && !following()){ initAudio().then(() => { if(!SEQ.playing) start(); }); }
+    if(kind === "stop" && link.followTransport && SEQ.playing && !following()) stop();
+    if(kind === "start" || kind === "continue") FOLLOW.running = true;
+    if(kind === "stop") FOLLOW.running = false;
   },
   onStatus: t => setStatus(t)
 });
@@ -1865,14 +1934,19 @@ function buildSidebar(){
   fm1.mountPanel($("fm1host"));
   note(gl_, "The panel under the screen is the FM-1: it lights with what arrives, and works with the mouse (drag or scroll the encoders, click the buttons and keys). <b>Connect FM-1</b> asks the browser for MIDI. Keys are notes on every firmware.");
   const mk = (label, html) => { const r = document.createElement("div"); r.className = "row"; r.innerHTML = "<label>" + label + "</label><div class='ctl'>" + html + "</div>"; gl_.appendChild(r); return r.querySelector("select,input"); };
+  const srcSel = mk("The music comes from", "<select><option value=auto>auto — follow the FM-1 when it plays</option><option value=carrier>Carrier's generator</option><option value=fm1>the FM-1 (follow its notes)</option></select>");
+  srcSel.onchange = () => { link.source = srcSel.value; FOLLOW.auto = false; if(link.source === "fm1" && SEQ.playing) stop(); toast(following() ? "FOLLOWING THE FM-1" : "CARRIER PLAYS"); };
+  const dbl = mk("…and Carrier plays along", "<input type=checkbox>"); dbl.onchange = () => { link.double = dbl.checked; initAudio(); };
   const outSel = mk("Notes to FM-1", "<select><option value=0>off</option><option value=1>the selected track</option><option value=2>every track (ch 1–7)</option></select>");
   outSel.onchange = () => { link.out = +outSel.value; };
-  const clk = mk("Follow its clock", "<input type=checkbox checked>"); clk.onchange = () => { link.followClock = clk.checked; if(!clk.checked) SEQ.clockBpm = 0; };
+  const clk = mk("Follow its tempo", "<input type=checkbox checked>"); clk.onchange = () => { link.followClock = clk.checked; if(!clk.checked) SEQ.clockBpm = 0; };
+  const trn = mk("…and its start/stop", "<input type=checkbox>"); trn.onchange = () => { link.followTransport = trn.checked; };
   const sclk = mk("Send clock", "<input type=checkbox>"); sclk.onchange = () => { link.sendClock = sclk.checked; };
   const prm = mk("Its knobs → here", "<input type=checkbox checked>"); prm.onchange = () => { link.params = prm.checked; };
   const pts = mk("…on the selected track", "<input type=checkbox checked>"); pts.onchange = () => { link.paramsToSel = pts.checked; };
   const base = mk("First key", "<input type=number min=0 max=100 value=" + fm1.base + ">"); base.onchange = () => { fm1.base = +base.value; };
   btnrow(gl_, [["Learn all controls", () => { fm1.connect(); fm1.learnAll(); }], ["Skiff REMOTE map", () => { fm1.bindSkiffRemote(16); toast("REMOTE ON CH 16"); }], ["Forget learned", () => fm1.clearBindings()]]);
+  note(gl_, "<b>Following the FM-1</b>: a self-playing firmware such as PERF-1 sends every note it plays (pad ch 1, pluck 2, bass 3, acid 4, drums 10). In <b>auto</b>, once its notes stream in, Carrier stops its own generator and draws the FM-1's music instead: each note launches from your ring down its lane, the drums push and twist the tunnel, and the beings pulse with their parts. <b>…and Carrier plays along</b> doubles them on Carrier's FM voices.");
   note(gl_, "<b>Its knobs → here</b>: with Skiff (MENU › MIDI › CC OUT ON) or JIANT (MENU › CONTROL › MIDI OUT ALL) the FM-1 sends what its own knobs change — attack, cutoff, level, sends — and Carrier moves the same thing on its track, so the hardware and the tunnel turn together. <b>Learn all</b> walks through every encoder and button: move each on the FM-1 (or Skip). Whatever it sends — a CC, an NRPN, a note — becomes that control, and the pages below work from the hardware. <b>Notes to FM-1</b> plays the generator on the unit's own engines, timed with the sound. Its USB audio can drive the visuals too: pick it as Drive's audio input.");
   // pages
   const gpg = $("g-pages"); const pm = document.createElement("div"); pm.className = "pagemap";

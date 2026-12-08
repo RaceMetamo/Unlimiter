@@ -37,7 +37,7 @@ const ENC_LABEL = {K1:"KNOB 1",K2:"KNOB 2",K3:"KNOB 3",K4:"KNOB 4",ALG:"ALGORITH
 const BUTTONS = ["FX","SEL","ENV","LFO","EDIT","GLO","HOME","SAVE","ARP","SEQ","PLAY","REC","OCTM","OCTP"];
 const BTN_LABEL = {OCTM:"OCT−",OCTP:"OCT+"};
 const NKEYS = 27;
-const LS = "unlimiter.fm1.v1";
+const LS = "unlimiter.fm1.v2";   // v2: bindings learned before learn ignored streaming traffic are dropped
 
 /* Skiff's CC map (README › MIDI implementation), in and out, on the track's channel */
 const SKIFF_CC = {5:"glide",7:"level",10:"pan",71:"resonance",72:"release",73:"attack",74:"brightness",75:"decay",91:"reverb",93:"chorus",94:"delay"};
