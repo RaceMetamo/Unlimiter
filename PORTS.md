@@ -23,6 +23,7 @@ internally, which until now never left its iframe except as a picture of itself.
 | tessera | `out` image · `points` (moved cloud, 3d) · `nuclei` (cell centres, 3d) · `depth` mask out; `image`, `depth` (mask, bright = near), `mask` in | the cloud is unprojected from depth through a lens; points out are computed on the CPU with the same cell maths as the shader, so they sit on the drawn points. A depth cable switches *Depth from* to it |
 | arbor | `out` image · `nodes` points (every branch as a polyline: `offsets` + `parents`, tangent = growth direction, size = girth, colour = bark) · `leaves` points (tangent = the way the leaf points) out; `plant` points in | all normalised to a unit-ish radius around the tree, y up. `plant` stands one tree on each point — a flat cloud (all z the same) lays out on x/y, a real 3D cloud on x/z |
 | flag | `out` image · `flag` image (the flat flag) · `cloth` points (the cloth grid in 3D, colour = the printed flag) out | `cloth` follows the simulation live, y up, normalised around the pole |
+| carrier | `out` image · `notes` points out | every note in flight as a uv point where it is on screen, coloured by its track; the notes to hit have size 3, the scenery size 1 |
 | anchor, phylo | — | next; ARCHITECTURE.md lists the seam in each |
 
 ---

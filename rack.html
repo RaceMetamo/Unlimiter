@@ -294,6 +294,8 @@ const TOOLS = [
     prefer:[],                                        boot:[],             accepts:null,       init:"" },
   { id:"ot", file:"overtone.html",     label:"Overtone",     sel:"#cv",   capture:"pull", color:"#e8935a",
     prefer:["fxCut","leadTable","fluidStir","delayMix"], boot:[],          accepts:null,       init:"" },
+  { id:"cr", file:"carrier.html",      label:"Carrier",      sel:"#view", capture:"pull", color:"#ff5fa2",
+    prefer:["speed","twist","curve","glow"],         boot:[],             accepts:null,       init:"" },
   { id:"ph", file:"phylo-lsystem.html",label:"Phylo L-system", sel:"#stage", capture:"pump", color:"#7bd389",
     prefer:[],                                        boot:[],             accepts:null,       init:"" },
 ];
@@ -303,7 +305,7 @@ const TOOLS = [
 const CORE = new Set(["fw","mw","se","an","ou","fa","ff","tc"]);
 /* how a newly added tool lands in the mix */
 const ADD_MIX = { fw:[1.0,"source-over"], mw:[0.65,"screen"], se:[0.55,"screen"], an:[0.5,"lighter"], ou:[0.6,"screen"], fa:[0.6,"screen"],
-  ff:[0.6,"screen"], tc:[0.5,"screen"], la:[0.7,"screen"], rw:[0.85,"source-over"], mf:[0.75,"screen"], re:[0.7,"screen"], ws:[0.8,"screen"], gx:[0.8,"screen"], ph:[0.7,"screen"] };
+  ff:[0.6,"screen"], tc:[0.5,"screen"], la:[0.7,"screen"], rw:[0.85,"source-over"], mf:[0.75,"screen"], re:[0.7,"screen"], ws:[0.8,"screen"], gx:[0.8,"screen"], ph:[0.7,"screen"], cr:[0.85,"screen"] };
 const BLENDS = ["source-over","screen","lighter","multiply","overlay","difference","soft-light","hard-light"];
 const LS_KEY_V1 = "unlimiter.rack.graph.v1";   // untyped cables — read once, then migrated
 const LS_KEY    = "unlimiter.rack.graph.v2";   // typed {node, port} cables + generator nodes

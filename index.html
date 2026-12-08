@@ -214,6 +214,9 @@ const TOOLS = [
   { file:"nekogacha.html", name:"Neko Gacha", motif:"neko",
     desc:"A gachapon for Geylang Crunk cats, now a full gacha economy. Spend from your bank on Standard, Premium or Mythic capsules, tap them open for pulls graded Mid to Absolutely GOATed, and chase shiny gear and bodies in jelly, chrome, gold, liquid metal or diamond \u2014 plus one iridescent ultimate that breaks the bank for good. Customise, display favourites, watch the market for hot traits and sell to grow your net worth.",
     tags:["3d","character","gacha","game","economy","procedural animation","fur"] },
+  { file:"carrier.html", name:"Carrier", motif:"carrier",
+    desc:"An FM tunnel runner played from the M-VAVE FM-1. A generator writes the music a few beats ahead and every note flies down a polygon tunnel to land on your ring as it sounds; the lanes are the scale's degrees, so the right key on the FM-1 is the right lane. Six-operator FM on the DX7's 32 algorithms and FM drums, an auto-DJ arc, thermal beings born from each track's sound, palette-locked at the FM-1's resolution. Its knobs, buttons and pages map onto the FM-1's panel.",
+    tags:["music","audio","midi","fm-1","fm synthesis","game","retro","drive"] },
   { file:"overtone.html", name:"Overtone", motif:"overtone",
     desc:"Generative music from the suite's own systems. The score is a Manifold point cloud, a fluid you draw into, or live points from Lattice \u2014 move your hands, the melody moves. Euclidean drums and synths, evolving wavetables, mute/solo, master filter and FX, Drive and Dice on everything, Web MIDI out, and captured stems for the DAW.",
     tags:["music","audio","midi","fluid","procedural","points","drive"] },
@@ -623,6 +626,21 @@ const MOTIF = {
       g.fillRect(i*(w/bins), h-8-v*(h-26), w/bins-1.5, v*(h-26));
     }
     g.fillStyle="#8d9490"; g.fillRect(0,h-7,w,1);
+  },
+  carrier(g,w,h,t){
+    // a pentagon tunnel rushing at you, rings landing on the beat, a gate coming down one lane
+    const cx=w/2, cy=h*0.52, N=5, sp=(t*1.3)%1, tw=t*0.35;
+    const P=(k,z)=>{ const a=k/N*Math.PI*2+tw*0.2+z*0.08-Math.PI/2, r=h*0.42/z; return [cx+Math.cos(a)*r*1.3, cy+Math.sin(a)*r]; };
+    g.lineWidth=1;
+    for(let i=0;i<9;i++){ const z=0.9+i-sp; if(z<0.9) continue; const f=Math.max(0,1-z/9);
+      g.strokeStyle=`rgba(31,209,194,${0.15+f*0.7})`; g.beginPath();
+      for(let k=0;k<=N;k++){ const p=P(k,z); k?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]); } g.stroke(); }
+    g.strokeStyle="rgba(31,209,194,0.35)";
+    for(let k=0;k<N;k++){ const a=P(k,0.9), b=P(k,9); g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke(); }
+    const gz=1+((1-((t*0.65)%1))*6), lane=Math.floor(t*0.65)%N;
+    const a=P(lane,gz), b=P(lane+1,gz), c=P(lane+1,gz*1.12), d=P(lane,gz*1.12);
+    g.fillStyle="#e8346a"; g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.lineTo(c[0],c[1]); g.lineTo(d[0],d[1]); g.closePath(); g.fill();
+    const s=P(0.5,1.0); g.fillStyle="#f4f0e6"; g.beginPath(); g.moveTo(s[0]-9,s[1]-3); g.lineTo(s[0],s[1]-10); g.lineTo(s[0]+9,s[1]-3); g.closePath(); g.fill();
   },
   overtone(g,w,h,t){
     // a point cloud read as a score: dots on a sine-ish surface, a playhead sweeping across,
