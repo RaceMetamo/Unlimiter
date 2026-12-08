@@ -26,23 +26,29 @@ eq("JIANT NRPN, 14-bit", take().pop(), ["par", "release", 1, 1]);
 h([0xE0, 0, 64]); h([0xB0, 1, 127]); h([0xD0, 64]);
 eq("bend, mod, pressure", take(), [["exp", "bend", 0], ["exp", "mod", 1], ["exp", "pressure", 0.5]]);
 
-f.learn("K1"); h([0xB0, 20, 1]); h([0xB0, 20, 1]); h([0xB0, 20, 127]); h([0xB0, 20, 3]);
+f.learn("K1"); f.state.learnAt -= 1000; h([0xB0, 20, 1]); h([0xB0, 20, 1]); h([0xB0, 20, 127]); h([0xB0, 20, 3]);
 eq("learned relative encoder (two's complement)", take(), [["enc", "K1", 1], ["enc", "K1", -1], ["enc", "K1", 3]]);
 
-f.learn("K2"); h([0xB0, 21, 40]); h([0xB0, 21, 45]); h([0xB0, 21, 43]);
+f.learn("K2"); f.state.learnAt -= 1000; h([0xB0, 21, 40]); h([0xB0, 21, 45]); h([0xB0, 21, 43]);
 eq("learned absolute knob → steps", take(), [["enc", "K2", 5], ["enc", "K2", -2]]);
 
-f.learn("PLAY"); h([0x99, 36, 100]); h([0x89, 36, 0]); h([0x99, 36, 100]); h([0x89, 36, 0]);
+f.learn("PLAY"); f.state.learnAt -= 1000; h([0x99, 36, 100]); h([0x89, 36, 0]); h([0x99, 36, 100]); h([0x89, 36, 0]);
 eq("learned button from a note", take(), [["btn", "PLAY", true], ["btn", "PLAY", false]]);
 
-f.learn("K3"); h([0xB0, 99, 0]); h([0xB0, 98, 1]); h([0xB0, 6, 64]); h([0xB0, 38, 0]); h([0xB0, 6, 66]); h([0xB0, 38, 0]);
+f.learn("K3"); f.state.learnAt -= 1000; h([0xB0, 99, 0]); h([0xB0, 98, 1]); h([0xB0, 6, 64]); h([0xB0, 38, 0]); h([0xB0, 6, 66]); h([0xB0, 38, 0]);
 eq("learned NRPN knob → steps", take().filter(x => x[0] === "enc"), [["enc", "K3", 2]]);
 
-f.clearBindings(); f.bindSkiffRemote(16);
+f.clearBindings(); f.bindSkiffRemote(16); f.state.btnAt = {};
 h([0xBF, 112, 127]); h([0xBF, 112, 0]); h([0xBF, 116, 3]); h([0xBF, 87, 125]);
 eq("Skiff REMOTE on ch 16", take(), [["btn", "PLAY", true], ["btn", "PLAY", false], ["enc", "K1", 3], ["enc", "SELECT", -3]]);
 
-f.turn("ALG", 2); f.press("FX", true); f.press("FX", false);
+// learn ignores what was already streaming before it began (a sequence playing out, automation)
+f.clearBindings(); h([0xB0, 30, 10]); f.learn("SAVE"); f.state.learnAt = performance.now() - 300; f.state.seen["cc:1:30"] = f.state.learnAt - 500;
+h([0xB0, 30, 90]); eq("streaming CC is not learned", f.bindingOf("SAVE"), null);
+h([0xB0, 31, 127]); eq("a fresh CC is", f.bindingOf("SAVE"), "cc:1:31"); take();
+h([0xB0, 31, 127]); h([0xB0, 31, 0]); h([0xB0, 31, 127]);
+eq("button presses closer than 120 ms count once", take().filter(x => x[2] === true).length, 1);
+f.turn("ALG", 2); f.state.btnAt = {}; f.press("FX", true); f.press("FX", false);
 eq("the panel from code", take(), [["enc", "ALG", 2], ["btn", "FX", true], ["btn", "FX", false]]);
 
 console.log(fails ? fails + " failed" : "all passed");

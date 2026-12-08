@@ -1142,14 +1142,18 @@ function updateJudging(){
 /* EVOLVE: the selected track's being mutates, and its voice with it — the organism is the sound */
 function evolve(){
   GAME.level++; GAME.evolveT = performance.now();
-  mutate(sel, 0.5);
+  mutate(sel, 0.5, true);
   const r = rngAt(GAME.level, 99);
   if(r() < 0.5) setP("twist", clamp(P.twist + (r() - 0.5) * 0.6, -1.5, 1.5));
   if(r() < 0.35) setP("round", clamp(P.round + (r() < 0.5 ? -0.35 : 0.35), 0, 1));
   if(r() < 0.3) setP("grid", (P.grid + 1) % GRIDS.length);
   if(r() < 0.25) setP("palette", (P.palette + 1 + Math.floor(r() * 3)) % PALETTES.length);
 }
-function mutate(t, amt){
+let lastMutate = 0;
+function mutate(t, amt, force){
+  const nowM = performance.now();
+  if(!force && nowM - lastMutate < 400) return;     // one mutation per press, however the press arrives
+  lastMutate = nowM;
   const T = TRACKS[t], r = rngAt(t, GAME.level, Date.now() & 0xffff), k = s => T.id + "_" + s;
   const nudge = (key, a) => { const s = SK[key]; setP(key, clamp(P[key] + (r() * 2 - 1) * (s.max - s.min) * a, s.min, s.max)); };
   if(T.kind === "fm"){
@@ -1769,11 +1773,14 @@ function drawHud(now, atime){
    the FM-1 link
    ===================================================================== */
 const link = { out:0, sendClock:false, followClock:true, params:true, paramsToSel:true };
+/* nothing arriving over MIDI may take the frame loop down with it */
+const ERRORS = [];
+function guard(where, fn){ try { return fn(); } catch(e){ ERRORS.push(where + ": " + (e && e.message || e)); if(ERRORS.length > 20) ERRORS.shift(); console.error("[carrier] " + where, e); } }
 const fm1 = UnlimiterFM1.create({
-  onEncoder: (id, steps) => onEncoder(id, steps),
-  onButton: (id, down) => onButton(id, down),
-  onKey: (note, vel, down) => { if(down) keyDown(note, vel); else keyUp(note); },
-  onParam: (name, v, ch) => onParam(name, v, ch),
+  onEncoder: (id, steps) => guard("encoder " + id, () => onEncoder(id, steps)),
+  onButton: (id, down) => guard("button " + id, () => onButton(id, down)),
+  onKey: (note, vel, down) => guard("key", () => { if(down) keyDown(note, vel); else keyUp(note); }),
+  onParam: (name, v, ch) => guard("param " + name, () => onParam(name, v, ch)),
   onExpr: (kind, v) => {
     if(kind === "bend"){ bendNow = v; GAME.bendT = performance.now(); }
     if(kind === "mod"){ modWheel = v; }
@@ -1850,7 +1857,7 @@ function buildSidebar(){
   const ws = document.createElement("div"); ws.className = "row"; ws.innerHTML = '<label>World</label><div class="ctl"><select id="worldSel"></select></div>'; gp.appendChild(ws);
   WORLDS.forEach((w, i) => { const o = document.createElement("option"); o.value = i; o.textContent = (i + 1) + "  " + w.name + "  " + w.bpm; $("worldSel").appendChild(o); });
   $("worldSel").onchange = e => { initAudio(); if(SEQ.playing){ worldPending = +e.target.value; toast("NEXT BAR: " + WORLDS[worldPending].name); } else applyWorld(+e.target.value, true); };
-  btnrow(gp, [["New seed", () => { setP("seed", 1 + Math.floor(Math.random() * 998)); SEQ.motif = {}; SEQ.acid = {}; toast("SEED " + P.seed); }], ["Mutate all", () => TRACKS.forEach((T, t) => mutate(t, 0.4))], ["Reset world", () => applyWorld(world, true)]]);
+  btnrow(gp, [["New seed", () => { setP("seed", 1 + Math.floor(Math.random() * 998)); SEQ.motif = {}; SEQ.acid = {}; toast("SEED " + P.seed); }], ["Mutate all", () => TRACKS.forEach((T, t) => mutate(t, 0.4, true))], ["Reset world", () => applyWorld(world, true)]]);
   slider(gp, SK.seed);
   note(gp, "A world sets tempo, key, the drum patterns, every track's voice and style, the palette and the tunnel. The FM-1's <b>PRESETS</b> encoder steps through them; while playing it changes on the next bar.");
   // link
@@ -1929,6 +1936,10 @@ function applyWorld(i, keepLook){
 function setStatus(t){ $("status").textContent = t; }
 let frameN = 0, lastSpace = 0;
 function frame(now){
+  requestAnimationFrame(frame);                       // first: an error below never stops the loop
+  guard("frame", () => frameBody(now));
+}
+function frameBody(now){
   Q = Drive ? Drive.resolve(P) : P;
   // the mod wheel opens the selected track; pressure pushes the tunnel
   if(modWheel > 0.01 || pressure > 0.01){ Q = Object.assign({}, Q);
@@ -1944,8 +1955,8 @@ function frame(now){
   // the sidebar's meters
   if(frameN % 3 === 0) TRACKS.forEach((T, t) => { const d = $("grp-" + T.id); if(d) d.querySelector(".tmeter i").style.width = Math.min(100, lvSm[t] * 100) + "%"; });
   if(frameN % 20 === 0) setStatus((SEQ.playing ? "▶ " : "■ ") + WORLDS[world].name + " · " + curBpm().toFixed(1) + " bpm · " + scaleName() + " " + NOTE_NAMES[Q.root | 0] + " · " + lanesN() + " lanes · "
-    + (Q.mode ? "PLAY" : "AUTO") + " · hits " + GAME.hits + " / miss " + GAME.misses + (fm1.state.access ? " · FM-1 " + (fm1.state.firmware || "linked") : ""));
-  requestAnimationFrame(frame);
+    + (Q.mode ? "PLAY" : "AUTO") + " · hits " + GAME.hits + " / miss " + GAME.misses + (fm1.state.access ? " · FM-1 " + (fm1.state.firmware || "linked") : "")
+    + (ERRORS.length ? " · ⚠ " + ERRORS[ERRORS.length - 1] : ""));
 }
 
 /* ---------------- keyboard ---------------- */
@@ -1969,6 +1980,7 @@ window.addEventListener("keydown", e => {
 });
 window.addEventListener("keyup", e => { const pi = PIANO.indexOf(e.key.toLowerCase()); if(pi >= 0) fm1.key(48 + octShift * 12 + pi, 0, false); });
 let octShift = 0;
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("button"); if(b) b.blur(); }, true);
 $("playBtn").onclick = () => togglePlay();
 $("modeBtn").onclick = () => onButton("REC", true);
 $("mutBtn").onclick = () => mutate(sel, 0.6);
@@ -2050,7 +2062,7 @@ try { initGL(); } catch(e){ setStatus("WebGL2 failed: " + e.message); console.er
 applyWorld(0, true);
 selectTrack(TI.lead); toastT = -9;
 setPage(0);
-window.Carrier = { ctx:() => AC, an:() => analyser, page:() => page, sel:() => sel, P:() => P, Q:() => Q, SEQ, GAME, fm1, applyWorld, setP, start, stop, initAudio, keyDown, keyUp, selectTrack, setPage, onButton, onEncoder, mutate, evolve, meter, serialize, loadPreset, ALG_GRAPH, beingFeatures };
+window.Carrier = { errors:() => ERRORS, ctx:() => AC, an:() => analyser, page:() => page, sel:() => sel, P:() => P, Q:() => Q, SEQ, GAME, fm1, applyWorld, setP, start, stop, initAudio, keyDown, keyUp, selectTrack, setPage, onButton, onEncoder, mutate, evolve, meter, serialize, loadPreset, ALG_GRAPH, beingFeatures };
 requestAnimationFrame(frame);
 </script>
 </body>

@@ -67,7 +67,8 @@ function create(opts){
     enc:{}, btn:{}, keys:new Set(), last:{},
     nrpn:{}, mod:0, bend:0.5, at:0, expr:0,
     clockTicks:[], bpm:0, running:false,
-    lastMsg:"", activity:0, firmware:"", params:{}
+    lastMsg:"", activity:0, firmware:"", params:{},
+    seen:{}, lastNoteAt:0, noteTimes:[], learnAt:0, mon:[], btnAt:{}
   };
   ENCODERS.forEach(e=>S.enc[e]=0);
   BUTTONS.forEach(b=>S.btn[b]=false);
@@ -91,6 +92,7 @@ function create(opts){
   }
   function button(id, down, src){
     if(S.btn[id] === !!down) return;
+    if(down){ const now = performance.now(), was = S.btnAt[id]; if(was !== undefined && now - was < 120) return; S.btnAt[id] = now; }
     S.btn[id] = !!down; S.activity = performance.now();
     paint(); onButton(id, !!down, src||"midi");
   }
@@ -126,9 +128,15 @@ function create(opts){
     }
     return true;
   }
-  function tryLearn(k, kind, v){
+  /* every message's key, when it was last seen: learn ignores traffic that was already flowing before it began
+     (the unit's own sequencer playing notes out, automation, an LFO), so only what you move gets bound */
+  function seen(k){ const t = S.seen[k]; S.seen[k] = performance.now(); if(k.startsWith("note:")) S.lastNoteAt = S.seen[k]; return t; }
+  function tryLearn(k, kind, v, prevSeen){
     if(!S.learnCtl) return false;
-    const ctl = S.learnCtl;
+    const now = performance.now(), ctl = S.learnCtl;
+    if(prevSeen && prevSeen < S.learnAt && prevSeen > S.learnAt - 2500) return false;       // already streaming
+    if(kind === "note" && S.noteTimes.filter(t => t > S.learnAt - 2500 && t < S.learnAt).length >= 3) return false;   // notes were already playing out
+    if(now - S.learnAt < 250) return false;                                                  // the click that started learn
     let mode = "auto";
     if(kind==="note") mode = ENCODERS.indexOf(ctl)>=0 ? "note" : "hold";
     if(kind==="pc") mode = "toggle";
@@ -161,17 +169,21 @@ function create(opts){
     if(st >= 0xF0) return;                 // sysex etc.
     const type = st & 0xF0, ch = (st & 0x0F) + 1, a = d[1]|0, b = d[2]|0;
     S.lastMsg = Array.from(d).map(x=>x.toString(16).padStart(2,"0")).join(" ");
+    S.mon.push(S.lastMsg); if(S.mon.length > 10) S.mon.shift(); monDirty = true;
     onAny(d, ch);
     if(type===0x90 || type===0x80){
       const on = type===0x90 && b>0, k = msgKey("note",ch,a);
-      if(on && tryLearn(k,"note",b)) return;
+      const now = performance.now();
+      if(on){ S.noteTimes.push(now); if(S.noteTimes.length > 16) S.noteTimes.shift(); }
+      const ps = seen(k);
+      if(on && tryLearn(k,"note",b,ps)) return;
       if(bound(k,b,on)) return;
       key(a, on?b/127:0, on, ch);
       return;
     }
     if(type===0xC0){
       const k = msgKey("pc",ch,a);
-      if(tryLearn(k,"pc",a)) return;
+      if(tryLearn(k,"pc",a,seen(k))) return;
       if(bound(k,a,true)) return;
       param("program", a/127, ch, a); return;
     }
@@ -189,7 +201,7 @@ function create(opts){
       return;
     }
     const k = msgKey("cc",ch,a);
-    if(tryLearn(k,"cc",b)) return;
+    if(tryLearn(k,"cc",b,seen(k))) return;
     if(bound(k,b,b>=64)) return;
     // the firmwares' fixed CCs
     if(a===1){ S.mod=b/127; onExpr("mod", S.mod, ch); return; }
@@ -201,7 +213,8 @@ function create(opts){
   function nrpnValue(ch, N, v14, coarse){
     const k = msgKey("nrpn",ch,N.msb,N.lsb);
     const v7 = v14>>7;
-    if(tryLearn(k,"nrpn",v7)) return;
+    const ps = coarse ? S.seen[k] : seen(k); if(coarse) S.seen[k] = performance.now();
+    if(tryLearn(k,"nrpn",v7,ps)) return;
     if(S.bindings[k]){
       const b = S.bindings[k];
       if(ENCODERS.indexOf(b.ctl)>=0){
@@ -278,7 +291,7 @@ function create(opts){
     press(id,down){ button(id,down,"ui"); },
     key(note,vel,down){ key(note,vel,down,1,"ui"); },
     /* learn */
-    learn(ctl){ S.learnCtl = ctl; S.learnQueue=null; status("learn: move "+label(ctl)+" on the FM-1"); paint(); },
+    learn(ctl){ S.learnCtl = ctl; S.learnQueue=null; S.learnAt = performance.now(); status("learn: move "+label(ctl)+" on the FM-1"); paint(); },
     learnAll(){ S.learnQueue = ENCODERS.concat(BUTTONS); nextLearn(); },
     cancelLearn(){ S.learnCtl=null; S.learnQueue=null; status("learn cancelled"); paint(); },
     skipLearn(){ S.learnCtl=null; if(S.learnQueue&&S.learnQueue.length) nextLearn(); else { S.learnQueue=null; paint(); } },
@@ -287,6 +300,9 @@ function create(opts){
     /** Skiff's REMOTE as bindings: for a unit that echoes REMOTE, or another controller set up the same way */
     bindSkiffRemote(ch){ ch=ch||16; for(const b in SKIFF_REMOTE_BTN) S.bindings["cc:"+ch+":"+SKIFF_REMOTE_BTN[b]]={ctl:b,mode:"hold"};
       for(const e in SKIFF_REMOTE_ENC) S.bindings["cc:"+ch+":"+SKIFF_REMOTE_ENC[e]]={ctl:e,mode:"rel2c"}; save(); paint(); },
+    bindings(){ return Object.keys(S.bindings).map(k => ({ key:k, ctl:S.bindings[k].ctl, mode:S.bindings[k].mode })); },
+    unbindKey(k){ delete S.bindings[k]; save(); paint(); },
+    monitor(){ return S.mon.slice(); },
     bindingOf(ctl){ for(const k in S.bindings) if(S.bindings[k].ctl===ctl) return k; return null; },
     set profile(v){ S.profile=v; save(); }, get profile(){ return S.profile; },
     set base(v){ S.base=v|0; save(); paint(); }, get base(){ return S.base; },
@@ -299,7 +315,7 @@ function create(opts){
   };
   function label(c){ return ENC_LABEL[c] || BTN_LABEL[c] || c; }
   function nextLearn(){
-    const c = S.learnQueue.shift(); S.learnCtl = c;
+    const c = S.learnQueue.shift(); S.learnCtl = c; S.learnAt = performance.now();
     status("learn ("+(ENCODERS.length+BUTTONS.length-S.learnQueue.length)+"/"+(ENCODERS.length+BUTTONS.length)+"): "+
       (ENCODERS.indexOf(c)>=0?"turn ":"press ")+label(c)+" — or Skip");
     paint();
@@ -307,7 +323,7 @@ function create(opts){
 
   /* ---------- the on-screen FM-1 ---------- */
   let legend = {};           // ctl → short text the tool shows under it (the page's job)
-  const flashT = {};
+  const flashT = {}; let monDirty = false;
   function flash(id){ flashT[id]=performance.now(); paint(); }
   function paint(){ panels.forEach(p=>p.paint()); }
   function mountPanel(host){
@@ -322,7 +338,7 @@ function create(opts){
       '<label class="fm1p-ck"><input type="checkbox" data-a="learnMode"> click to learn</label></div>'+
       '<div class="fm1p-ports"><select data-a="in"></select><select data-a="out"></select><select data-a="profile">'+
       '<option value="auto">params: auto</option><option value="skiff">params: Skiff CCs</option><option value="jiant">params: JIANT NRPN</option><option value="none">params: off</option></select></div>'+
-      '<div class="fm1p-status">not connected</div>';
+      '<div class="fm1p-status">not connected</div><div class="fm1p-mon"></div><div class="fm1p-binds"></div>';
     host.appendChild(root);
     const encs=root.querySelector(".fm1p-encs"), btns=root.querySelector(".fm1p-btns"), keys=root.querySelector(".fm1p-keys");
     const el={}; let learnMode=false;
@@ -384,6 +400,11 @@ function create(opts){
         b.querySelector("span").textContent = legend[id]||""; });
       for(let i=0;i<NKEYS;i++) el["key"+i].classList.toggle("on", S.keys.has(S.base+i));
       root.querySelector('.fm1p-bar').classList.toggle("learning", !!S.learnCtl);
+      if(monDirty){ root.querySelector(".fm1p-mon").textContent = S.mon.length ? "in: " + S.mon.slice(-6).join(" · ") : ""; }
+      const bl = api.bindings(), sig = bl.map(b => b.key + b.ctl).join();
+      if(sig !== panel._sig){ panel._sig = sig; const host = root.querySelector(".fm1p-binds"); host.innerHTML = "";
+        bl.forEach(b => { const c = document.createElement("span"); c.className = "fm1p-chip"; c.textContent = label(b.ctl) + " ← " + b.key + " ✕"; c.title = "click to forget";
+          c.onclick = () => api.unbindKey(b.key); host.appendChild(c); }); }
     }};
     panels.push(panel); panel.paint();
     // fade the flashes
@@ -428,6 +449,10 @@ function injectCss(){
   .fm1p-ck{display:flex;align-items:center;gap:4px;margin-left:auto;color:#8d9490}
   .fm1p-ports select{flex:1;min-width:0;background:#24282b;color:#c9cdc8;border:1px solid #33393e;border-radius:3px;font:inherit;padding:2px}
   .fm1p-status{margin-top:5px;color:#8d9490;font-size:10px;min-height:12px}
+  .fm1p-mon{color:#5f6663;font-size:9.5px;min-height:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fm1p-binds{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}
+  .fm1p-chip{background:#24282b;border:1px solid #33393e;border-radius:3px;padding:1px 5px;font-size:9.5px;cursor:pointer;color:#aeb4b0}
+  .fm1p-chip:hover{border-color:#e0714f;color:#ffb39c}
   .fm1p.learning .fm1p-dial,.fm1p.learning .fm1p-btn{cursor:copy}
   `;
   document.head.appendChild(s);
