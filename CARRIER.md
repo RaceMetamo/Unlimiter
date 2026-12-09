@@ -192,6 +192,14 @@ The HUD is drawn into the picture. It shows the page and track, K1–K4 (each in
 FOLLOW) and world, the score and combo, the section, and the evolve bar. Turn **HUD on output** off for a clean
 projection.
 
+### The city
+
+The sky behind the tunnel is two worlds. The cosmos (nebula, planets, beings) shifts into a neon city in the rain: four layers of towers running to the horizon, lit windows, vertical neon signs and billboards, antenna beacons, and a wet street that mirrors the skyline. The beings stay and float over both.
+
+- **Scene** (GLO, CITY page): auto cycles cosmos and city every **Shift time**; or lock either.
+- **Day length / Time of day** (GLO, SKY page): midnight, dawn, day, dusk. 0 freezes the day at Time of day. At night the cosmos shows through the sky.
+- **Rain, Tower height, Neon signs**: kick pulses the neon, hats thicken the rain, the snare is lightning, the pad thickens the fog, bass lights the street.
+
 ## Suite hooks
 
 - **OUTPUT**: the shared output window (`unlimiter-ui.js`), for OBS, MetaMapper or a projector.

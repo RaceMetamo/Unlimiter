@@ -133,6 +133,10 @@
       <div class="body" id="g-beings"></div>
     </details>
     <details class="group sec-view">
+      <summary><span class="gname">City — skyline, rain, day and night</span><span class="chev"></span></summary>
+      <div class="body" id="g-city"></div>
+    </details>
+    <details class="group sec-view">
       <summary><span class="gname">View — screen, palette, post</span><span class="chev"></span></summary>
       <div class="body" id="g-view"></div>
     </details>
@@ -604,6 +608,14 @@ S("cosmos", "stars", "Stars", 0, 1, 0.7, { short:"STARS" });
 S("cosmos", "nebula", "Nebula", 0, 1, 0.55, { short:"NEBULA" });
 S("cosmos", "planets", "Planets", 0, 3, 2, { step:1, type:"i", opts:["none","1","2","3"], short:"PLANETS" });
 SB("cosmos", "comets", "Comets on notes", 1, { short:"COMETS" });
+// city: the other background; the sky shifts from cosmos to a neon rain city with a day and a night
+SI("city", "scene", "Scene", ["auto","cosmos","city"], 0, { short:"SCENE" });
+S("city", "shift", "Shift time (s)", 20, 300, 90, { step:1, short:"SHIFT" });
+S("city", "rain", "Rain", 0, 1, 0.6, { short:"RAIN" });
+S("city", "towers", "Tower height", 0, 1, 0.7, { short:"TOWERS" });
+S("city", "signs", "Neon signs", 0, 1, 0.8, { short:"SIGNS" });
+S("city", "dayLen", "Day length (s)", 0, 600, 150, { step:1, short:"DAY" });
+S("city", "tod", "Time of day", 0, 1, 0.8, { short:"TIME" });
 // view
 SI("view", "view", "View", VIEWS, 0, { short:"VIEW" });
 SI("view", "palette", "Palette", PALETTES.map(p => p.name), 0, { short:"PAL" });
@@ -1115,11 +1127,12 @@ const nowT = () => AC ? AC.currentTime : simT;
 function following(){ return link.source === "fm1" || (link.source === "auto" && FOLLOW.active); }
 function routeKey(note, vel, down, ch, src){
   if(src === "ui" || src === "remote"){ if(down) keyDown(note, vel); else keyUp(note); return; }   // the panel, the keyboard and the FM-1 in REMOTE are always keys
+  hideHint();
   const t = performance.now();
   if(down){ FOLLOW.recent.push([t, ch]); while(FOLLOW.recent.length && FOLLOW.recent[0][0] < t - 2000) FOLLOW.recent.shift(); FOLLOW.lastNote = t; }
   if(link.source === "auto" && !FOLLOW.active && down){
     const chans = new Set(FOLLOW.recent.map(r => r[1]));
-    if(FOLLOW.recent.length >= 8 && chans.size >= 2){ FOLLOW.active = true; FOLLOW.auto = true; if(SEQ.playing) stop(); toast("THE FM-1 IS PLAYING — FOLLOWING IT"); }
+    if(FOLLOW.recent.length >= 4){ FOLLOW.active = true; FOLLOW.auto = true; if(SEQ.playing) stop(); toast("THE FM-1 IS PLAYING — FOLLOWING IT"); }
   }
   if(following()){ if(down) liveNote(note, vel, ch); return; }
   if(down) keyDown(note, vel); else keyUp(note);
@@ -1279,6 +1292,8 @@ const PAGES = [
   { btn:"SEQ",  name:"GROOVE", k:["bpm","swing","energy","fill"] },
   { btn:"SEQ",  name:"ARC",    k:["auto","arcLen","travel","hitWin"] },
   { btn:"GLO",  name:"COSMOS", k:["stars","nebula","planets","beingSize"] },
+  { btn:"GLO",  name:"CITY",   k:["scene","shift","rain","towers"] },
+  { btn:"GLO",  name:"SKY",    k:["dayLen","tod","signs","stars"] },
   { btn:"GLO",  name:"SCOPE",  k:["scope","spectrum","xy","glow"] },
   { btn:"GLO",  name:"POST",   k:["trail","dither","chroma","couple"] }
 ];
@@ -1362,6 +1377,7 @@ precision highp float;
 in vec2 uv; out vec4 o;
 uniform vec2 uRes, uBend; uniform float uTime, uZ, uSides, uRound, uTwist, uFov, uRoll, uKick, uSnare, uEnergy, uFog, uGrid, uMode, uPhase, uStreak, uMiss;
 uniform float uWalls, uNeon, uStars, uNebula, uHat, uPad, uRipple, uEcho;
+uniform float uCity, uTod, uRain, uTowers, uSigns, uBass;
 uniform vec3 uPal[16]; uniform float uLane[16];
 uniform sampler2D uBack;
 const float PI = 3.14159265;
@@ -1393,12 +1409,107 @@ vec3 cosmos(vec2 s){
       st += mix(vec3(1), neon(floor(h * 97.)), .6) * smoothstep(.2, .0, d) * tw * uStars * (.45 + r * .8);
     }
   }
-  vec4 bk = texture(uBack, vec2(uv.x, 1. - uv.y));
-  return (neb + st) * (1. - bk.a * .7) + bk.rgb;
+  return neb + st;
+}
+float hh1(float n){ return fract(sin(n * 91.3458) * 47453.5453); }
+// the city: sky, sun and moon, four layers of towers, neon signs, a haze at the horizon
+vec3 cityScene(vec2 s, vec3 cs, float hy, float a, float day, float dusk, float hs){
+  float night = 1. - day;
+  float t = clamp((s.y - hy) * .9, 0., 1.);
+  vec3 top = mix(vec3(.05, .0, .2), vec3(.04, .42, .92), day); top = mix(top, vec3(.3, .1, .5), dusk * .55);
+  vec3 bot = mix(vec3(.55, .05, .5), vec3(.4, .72, .9), day);
+  vec3 c = mix(bot, top, pow(t, .55));
+  c += vec3(1., .36, .42) * dusk * exp(-t * 3.2) * .9 + vec3(1., .6, .12) * dusk * exp(-t * 10.) * .7;
+  c = mix(c, c * .45 + cs, night * .75);
+  vec2 sp = vec2(-sin(a) * .85, hy + hs * .95), mp = vec2(-sp.x, hy - hs * .95);
+  float ds = length(s - sp), dm = length(s - mp);
+  c += vec3(1., .82, .55) * (smoothstep(.075, .065, ds) + exp(-ds * 4.5) * .25);
+  c += (vec3(.78, .92, 1.) * smoothstep(.055, .048, dm) + vec3(.35, .5, 1.) * exp(-dm * 6.) * .35) * night;
+  float cl = fbm(vec2(s.x * 1.7 + uTime * .012, s.y * 4.5));
+  c = mix(c, mix(vec3(.28, .1, .4), vec3(1., .86, .9), day) * (.6 + dusk * .9) + vec3(.5, .1, .05) * dusk, smoothstep(.52, .85, cl) * smoothstep(hy, hy + .5, s.y) * .55);
+  vec3 fogc = mix(vec3(.5, .1, .55), vec3(.6, .8, .95), day) + vec3(.9, .3, .3) * dusk * .5;
+  for(int L = 0; L < 4; L++){
+    float fl = float(L), k = 2.0 + fl * 1.5;
+    float xs = s.x * k + uZ * .025 * (fl + 1.) + uBend.x * 5. * (fl + 1.) + fl * 31.7;
+    float id = floor(xs), fu = fract(xs);
+    float hh = hash(vec2(id, fl)), h2 = hash(vec2(id + .5, fl + 3.7)), h3 = hash(vec2(id + 1.7, fl + 9.1));
+    float H = hy + (.1 + h2 * h2 * .9) * (.35 + uTowers * .6) * (1. + fl * .55);
+    float m = .05 + h3 * .25;
+    bool inX = fu > m && fu < 1. - m && hh > .12 + fl * .09;
+    float yr = (s.y - hy) / max(H - hy, .01);
+    if(hh > .55 && yr > .72) inX = fu > m + .14 && fu < 1. - m - .14;
+    float tall = H;
+    if(hh > .78 && abs(fu - .5) < .012 && s.y < H + .3) { inX = true; tall = H + .3; }
+    if(inX && s.y < tall && s.y > hy - .01){
+      float haze = (1. - fl / 3.) * .6;
+      vec3 body = mix(vec3(.05, .03, .13), vec3(.5, .68, .8), day) + neon(floor(hh * 8.)) * .09;
+      body = mix(body, mix(body, vec3(1.), .3), step(.5, h3) * day);
+      vec3 col = body;
+      float wc = 5. + floor(h2 * 9.);
+      vec2 wv = vec2(fu * wc * .55, (s.y - hy) * (4. + fl * 2.2)); vec2 wi = floor(wv), wf = fract(wv);
+      float win = step(.2, wf.x) * step(wf.x, .82) * step(.28, wf.y) * step(wf.y, .8);
+      float hw = hash(wi + id * 7.3 + fl);
+      float lit = step(.58 - uEnergy * .1, hw) * (.75 + .25 * sin(uTime * (1. + hw * 3.) + hw * 30.));
+      col += neon(floor(hh * 8. + step(.9, hw) * 3.)) * win * lit * night * (1.1 + uKick * .5 * step(.8, hw));
+      col = mix(col, mix(vec3(.3, .55, .8), neon(floor(hw * 8.)) * .9, step(.55, fract(wi.y * .37 + h3 * 3.))), win * day * .6 * step(.3, hw));
+      // neon: a vertical sign down one edge, a billboard band, a rim light
+      float sg = step(1. - uSigns * .6, hh * .97 + .03);
+      float side = step(.5, h3);
+      float sx = mix(m + .035, 1. - m - .035, side);
+      float vs = smoothstep(.028, .012, abs(fu - sx)) * step(yr, .85) * step(.08, yr);
+      col += neon(floor(hh * 40.)) * vs * sg * (1.5 + uKick * 1.5 + uSnare);
+      float bb = step(.38, yr) * step(yr, .46) * step(m + .08, fu) * step(fu, 1. - m - .08) * sg * step(.4, h2);
+      col += neon(floor(h2 * 30. + 2.)) * bb * (1.1 + uHat * 1.2 + sin(uTime * 4. + id) * .15);
+      col += neon(floor(hh * 8.)) * smoothstep(.04, .0, min(fu - m, 1. - m - fu)) * (.35 + uHat * .6 + uBass * .3) * uSigns;
+      if(tall > H && s.y > H) col = neon(1.) * (.5 + .5 * step(.5, fract(uTime * .9 + hh * 4.))) * 1.4;   // antenna beacons
+      col = mix(col, fogc, haze * (.55 + (1. - uPad) * .1));
+      c = col;
+    }
+  }
+  c = mix(c, fogc, exp(-abs(s.y - hy) * 6.) * (.3 + uPad * .5) * mix(.5, .9, night));
+  return c;
+}
+vec3 cityRain(vec2 s, float night){
+  float r = 0.;
+  for(int L = 0; L < 2; L++){
+    float fl = float(L), cols = 40. + fl * 30.;
+    vec2 p = vec2(s.x + s.y * .22, s.y);
+    float col = floor(p.x * cols), h = hash(vec2(col, fl));
+    float y = fract(p.y * (.7 + fl * .5) + uTime * (1.6 + h * 1.6 + fl) + h * 9.);
+    float w = abs(fract(p.x * cols) - .5);
+    r += smoothstep(.16, .0, y) * step(.72 - uRain * .45, hash(vec2(col, 5. + fl))) * smoothstep(.3, .0, w) * (.4 - fl * .12);
+  }
+  return mix(vec3(.55, .65, .8), vec3(.85, .6, 1.), night) * r * uRain * (.55 + uHat * .5);
+}
+vec3 city(vec2 s0){
+  vec3 cs = cosmos(s0);
+  float cr = cos(uRoll * .2), sr = sin(uRoll * .2);
+  vec2 s = vec2(cr * s0.x + sr * s0.y, -sr * s0.x + cr * s0.y);
+  float a = uTod * 2. * PI, hs = -cos(a);
+  float day = smoothstep(-.12, .38, hs), dusk = exp(-pow(hs * 3.2, 2.));
+  float night = 1. - day;
+  float hy = -.12 - uBend.y * 1.6;
+  vec3 c;
+  if(s.y >= hy) c = cityScene(s, cs, hy, a, day, dusk, hs);
+  else {
+    float d = hy - s.y;
+    vec2 q = vec2(s.x + sin(d * 55. + uTime * 2.) * .004 * (1. + d * 3.) + vnoise(vec2(s.x * 8., d * 30. + uTime)) * .012, hy + d * .85);
+    vec3 rc = cityScene(q, cs, hy, a, day, dusk, hs);
+    float puddle = smoothstep(.45, .7, fbm(vec2(s.x * 5., d * 14.)));
+    vec3 wet = mix(vec3(.01, .0, .05), vec3(.1, .2, .3), day);
+    c = wet + rc * (.55 - clamp(d, 0., 1.) * .3) * (.45 + puddle * .8);
+    float col = floor(s.x * 26.), h = hash(vec2(col, 3.));
+    c += neon(floor(h * 8.)) * step(.55, h) * smoothstep(.2, .0, abs(fract(s.x * 26.) - .5)) * exp(-d * 3.) * night * uSigns * (.3 + uBass * .8 + uKick * .4);
+  }
+  c += vec3(.5, .6, 1.) * uSnare * .22 * night * exp(-max(s.y - hy, 0.) * 1.5);
+  c += cityRain(s0, night);
+  return c;
 }
 void main(){
   vec2 s = (gl_FragCoord.xy - .5 * uRes) / (.5 * uRes.y);
   vec3 bg = cosmos(s);
+  if(uCity > .003) bg = mix(bg, city(s), uCity);
+  { vec4 bk = texture(uBack, vec2(uv.x, 1. - uv.y)); bg = bg * (1. - bk.a * .7) + bk.rgb; }
   if(uMode > .5){ o = vec4(bg, 1.); return; }
   float cr = cos(uRoll), sr = sin(uRoll);
   vec2 t = vec2(cr * s.x + sr * s.y, -sr * s.x + cr * s.y);
@@ -1645,6 +1756,7 @@ function fillTri(ax, ay, bx, by, cx, cy, c, a){
 const fillQuad = (A, B, C, D, c, a) => { fillTri(A.x, A.y, B.x, B.y, C.x, C.y, c, a); fillTri(A.x, A.y, C.x, C.y, D.x, D.y, c, a); };
 
 /* sound → sight: the selected track's sound settings also move the picture */
+const CITY = { mix:0, tod:0.8 };
 const SS = { scope:0, glow:0, ripple:0, chroma:0, trail:0, twistJit:0, echo:0, nebula:0, wobble:0, wobRate:0 };
 function coupleSight(){
   const C = Q.couple, T = TRACKS[sel], k = s => Q[T.id + "_" + s];
@@ -1702,6 +1814,10 @@ function render(now){
   const sk = GAME.missFlash * 2 + GAME.kick * Q.kickPush * 0.6;
   shake[0] = sk * (Math.random() - 0.5); shake[1] = sk * (Math.random() - 0.5);
 
+  { const sc = Q.scene | 0, sh = Math.max(5, Q.shift);
+    const tgt = sc === 1 ? 0 : sc === 2 ? 1 : (() => { const x = 0.5 + 0.5 * Math.sin(simT * TAU / sh - 1.2); return x < 0.2 ? 0 : x > 0.8 ? 1 : (x - 0.2) / 0.6 * (x - 0.2) / 0.6 * (3 - 2 * (x - 0.2) / 0.6); })();
+    CITY.mix += (tgt - CITY.mix) * Math.min(1, dt * 2.5);
+    CITY.tod = Q.dayLen > 0.5 ? (Q.tod + simT / Q.dayLen) % 1 : Q.tod; }
   const V = Q.view | 0;
   // the back layer: the cosmos's objects
   BUF = BK; BK.fill(0);
@@ -1728,6 +1844,7 @@ function render(now){
   gl.uniform1f(U.uMode, V === 0 ? 0 : 1); gl.uniform1f(U.uPhase, CAM.phase); gl.uniform1f(U.uStreak, Q.streaks); gl.uniform1f(U.uMiss, GAME.missFlash);
   gl.uniform1f(U.uWalls, Q.walls); gl.uniform1f(U.uNeon, Q.neon); gl.uniform1f(U.uStars, Q.stars); gl.uniform1f(U.uNebula, SS.nebula);
   gl.uniform1f(U.uHat, lvSm[TI.hat]); gl.uniform1f(U.uPad, Math.max(lvSm[TI.pad], lvSm[TI.lead] * 0.4)); gl.uniform1f(U.uRipple, SS.ripple); gl.uniform1f(U.uEcho, SS.echo);
+  gl.uniform1f(U.uCity, CITY.mix); gl.uniform1f(U.uTod, CITY.tod); gl.uniform1f(U.uRain, Q.rain); gl.uniform1f(U.uTowers, Q.towers); gl.uniform1f(U.uSigns, Q.signs); gl.uniform1f(U.uBass, lvSm[TI.bass]);
   gl.uniform3fv(U.uPal, pal); gl.uniform1fv(U.uLane, GAME.flash);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, GLX.ovT); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, OV);
@@ -1778,7 +1895,7 @@ function drawCosmos(now, V){
   const drift = simT * 0.004, roll = CAM.roll * 0.15;
   const rot = (x, y) => { const cx = x - W / 2, cy = y - H / 2, c = Math.cos(roll), s = Math.sin(roll); return [W / 2 + cx * c - cy * s, H / 2 + cx * s + cy * c]; };
   // planets: each with a ring, its moons, a lit side; the bass swells them, the kick throws a nova
-  const np = Q.planets | 0;
+  const np = CITY.mix > 0.5 ? 0 : Q.planets | 0;
   for(let i = 0; i < np; i++){
     const r = cosmosRng(i);
     let x = (0.12 + r() * 0.76 + Math.sin(drift * (1 + i) + i) * 0.03) * W, y = (0.15 + r() * 0.6) * H;
@@ -2206,6 +2323,8 @@ function buildSidebar(){
   byGrp.tunnel.forEach(s => slider($("g-tunnel"), s));
   byGrp.cosmos.forEach(s => slider($("g-beings"), s));
   note($("g-beings"), "The tunnel runs through a cosmos that plays along: the nebula breathes with the pad and the reverb, stars twinkle on the hats and stream with the energy, planets swell with the bass and flare on the kick, a pulsar fires on the snare, moons blink on the perc, and each lead note throws a comet. One being per track, after JIANT's thermal organisms: four isotherms, cold membrane to hot core. Spikes come from the FM index, their length from feedback, lobes from the ratio, a nucleus per carrier in the algorithm; it swells and heats as its track plays. <b>SAVE</b> (or Mutate) changes the being and its sound together.");
+  byGrp.city.forEach(s => slider($("g-city"), s));
+  note($("g-city"), "The sky shifts between the cosmos and a neon city in the rain — towers to the horizon, a wet street that mirrors them. <b>Scene</b> auto cycles every <b>Shift time</b>; the day turns every <b>Day length</b> (0 freezes it at <b>Time of day</b>). The kick pulses the neon, hats thicken the rain, the snare is lightning, the pad is the fog.");
   byGrp.view.forEach(s => slider($("g-view"), s));
   // tracks
   const tg = $("trackGroups");
