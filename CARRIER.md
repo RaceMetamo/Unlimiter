@@ -44,7 +44,8 @@ Press **SEL + GLO** again to get the FM-1 back.
 | **PLAY** | start / stop |
 | **REC** | AUTO ⇄ PLAY |
 | **SAVE** | mutate the selected track |
-| **OCT− / OCT+** | previous / next page |
+| **OCT−** | previous page |
+| **OCT+** | mute / unmute the selected track (pick it with SELECT) |
 | page buttons | **HOME** RUN · CAMERA · LOOK, **EDIT** VOICE · TONE, **ENV**, **LFO**, **FX** SENDS · SPACE, **SEL** SCALE, **ARP** GEN · STYLE, **SEQ** GROOVE · ARC, **GLO** COSMOS · SCOPE · POST. Pressing a button again shows its next page. On a drum track, the sound pages swap to tune, decay, tone and snap |
 
 ### 2 · FOLLOW: Carrier draws the FM-1's own music

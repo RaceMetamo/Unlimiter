@@ -1309,7 +1309,7 @@ function onButton(id, down){
   if(id === "REC"){ setP("mode", Q.mode ? 0 : 1); toast(Q.mode ? "PLAY — hit the notes" : "AUTO — it plays itself"); return; }
   if(id === "SAVE"){ mutate(sel, 0.6); return; }
   if(id === "OCTM"){ setPage(page - 1); return; }
-  if(id === "OCTP"){ setPage(page + 1); return; }
+  if(id === "OCTP"){ const k = TRACKS[sel].id + "_mute", m = P[k] ? 0 : 1; setP(k, m); meter.hit[sel] = m ? 0 : 1; toast(TRACKS[sel].name + (m ? " MUTED" : " ON")); refreshLegend(); return; }
   const fam = PAGES.map((p, i) => p.btn === id ? i : -1).filter(i => i >= 0);
   if(!fam.length) return;
   const at = fam.indexOf(page);
@@ -2219,7 +2219,7 @@ function refreshLegend(){
   const pg = PAGES[page];
   PAGES.forEach(p => { leg[p.btn] = leg[p.btn] || p.name; if(p === pg) leg["*" + p.btn] = 1; });
   leg[pg.btn] = pg.name;
-  Object.assign(leg, { PLAY: SEQ.playing ? "STOP" : "PLAY", REC: Q.mode ? "PLAY" : "AUTO", SAVE:"MUTATE", OCTM:"PAGE−", OCTP:"PAGE+" });
+  Object.assign(leg, { PLAY: SEQ.playing ? "STOP" : "PLAY", REC: Q.mode ? "PLAY" : "AUTO", SAVE:"MUTATE", OCTM:"PAGE−", OCTP:(P[TRACKS[sel].id + "_mute"] ? "UNMUTE" : "MUTE") });
   fm1.setLegend(leg);
   document.querySelectorAll(".row.knob").forEach(r => r.classList.remove("knob"));
   keys.forEach(k => { if(k && rows[k]) rows[k].classList.add("knob"); });
@@ -2309,7 +2309,7 @@ function buildSidebar(){
   // pages
   const gpg = $("g-pages"); const pm = document.createElement("div"); pm.className = "pagemap";
   const fams = {}; PAGES.forEach(p => (fams[p.btn] = fams[p.btn] || []).push(p));
-  let txt = "<b>SELECT</b> track · <b>ALGORITHM</b> the track's DX algorithm (drums: model) · <b>PRESETS</b> world\n<b>PLAY</b> start/stop · <b>REC</b> AUTO ⇄ PLAY · <b>SAVE</b> mutate · <b>OCT−/+</b> page\n\n";
+  let txt = "<b>SELECT</b> track · <b>ALGORITHM</b> the track's DX algorithm (drums: model) · <b>PRESETS</b> world\n<b>PLAY</b> start/stop · <b>REC</b> AUTO ⇄ PLAY · <b>SAVE</b> mutate · <b>OCT−</b> previous page · <b>OCT+</b> mute / unmute the selected track\n\n";
   for(const b in fams) txt += "<b>" + b.padEnd(5) + "</b>" + fams[b].map(p => p.name + " [" + p.k.map(k => k.replace("$", "")).join(" ") + "]").join("\n       ") + "\n";
   pm.innerHTML = txt; gpg.appendChild(pm);
   note(gpg, "Each button opens its first page; press it again for its next. On a drum track the sound pages swap to tune, decay, tone and snap. The sliders marked ◆ are on the knobs now.");
