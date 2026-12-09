@@ -81,6 +81,11 @@
   details.adv > summary{cursor:pointer;color:var(--dim);font-size:11.5px;padding:3px 0}
   #footer{border-top:1px solid var(--line);padding:10px 16px}
   .hidden{display:none !important}
+  body.clean #panel, body.clean #stageBar, body.clean #under{display:none !important}
+  body.clean #canvasWrap{padding:0}
+  body.clean #stage{background:#000}
+  body.clean #view{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;box-shadow:none}
+  body.clean{cursor:none} body.clean.moved{cursor:default}
 </style>
 </head>
 <body>
@@ -89,6 +94,7 @@
     <h1>Carrier <span>— FM tunnel runner for the FM-1</span></h1>
     <button id="playBtn" class="primary">▶ Play</button>
     <button id="modeBtn">AUTO</button>
+    <button id="fsBtn" title="Hide the panels and fill the window (` or Shift+F). Esc brings them back; double-click the picture does the same.">⛶ Full screen</button>
     <button id="mutBtn" title="Mutate the selected track's being and voice (SAVE on the FM-1)">Mutate</button>
     <div id="status">click ▶ to start the sound</div>
   </div>
@@ -2424,6 +2430,17 @@ function paintLinkMode(){
   linkModeEl.className = "linkmode " + cls; linkModeEl.innerHTML = "<b>" + t1 + "</b> " + t2;
 }
 
+/* ---------------- full screen: the picture alone (F, the button, or a double-click on it) ---------------- */
+function setClean(on){
+  document.body.classList.toggle("clean", on);
+  if(on){ const el = document.documentElement; if(el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {}); toast("FULL SCREEN — ` OR ESC BRINGS THE PANELS BACK"); }
+  else if(document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+}
+$("fsBtn").onclick = () => setClean(true);
+view.addEventListener("dblclick", () => setClean(!document.body.classList.contains("clean")));
+document.addEventListener("fullscreenchange", () => { if(!document.fullscreenElement) document.body.classList.remove("clean"); });
+{ let mt; document.addEventListener("mousemove", () => { document.body.classList.add("moved"); clearTimeout(mt); mt = setTimeout(() => document.body.classList.remove("moved"), 1800); }); }
+
 /* ---------------- keyboard ---------------- */
 const PIANO = "awsedftgyhujkolp;'";
 window.addEventListener("keydown", e => {
@@ -2433,8 +2450,10 @@ window.addEventListener("keydown", e => {
   if(e.code === "Space"){ e.preventDefault(); togglePlay(); return; }
   if(e.key === "Tab"){ e.preventDefault(); setPage(page + (e.shiftKey ? -1 : 1)); return; }
   if(k >= "1" && k <= "7"){ selectTrack(+k - 1); return; }
+  if(e.key === "`" || (e.key === "F" && e.shiftKey)){ setClean(!document.body.classList.contains("clean")); return; }
   const pi = PIANO.indexOf(k);
   if(pi >= 0){ const n = 48 + octShift * 12 + pi; fm1.key(n, 0.85, true); return; }
+  if(e.key === "Escape" && document.body.classList.contains("clean")){ setClean(false); return; }
   if(k === "z"){ octShift = Math.max(-2, octShift - 1); toast("OCT " + octShift); return; }
   if(k === "x"){ octShift = Math.min(2, octShift + 1); toast("OCT " + octShift); return; }
   if(k === "m"){ mutate(sel, 0.5); return; }

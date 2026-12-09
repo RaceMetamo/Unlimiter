@@ -193,6 +193,10 @@ The HUD is drawn into the picture. It shows the page and track, K1–K4 (each in
 FOLLOW) and world, the score and combo, the section, and the evolve bar. Turn **HUD on output** off for a clean
 projection.
 
+### Full screen
+
+**⛶ Full screen** (stage bar), the **`** key (or Shift+F), or a double-click on the picture hides the panel, the emulator and the bars and fills the window (and the browser's full screen). Esc, ` or a double-click brings them back. The FM-1 keeps working while they're hidden.
+
 ### The city
 
 The sky behind the tunnel is two worlds. The cosmos (nebula, planets, beings) shifts into a neon city in the rain: four layers of towers running to the horizon, lit windows, vertical neon signs and billboards, antenna beacons, and a wet street that mirrors the skyline. The beings stay and float over both.
