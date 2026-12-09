@@ -1158,7 +1158,7 @@ function liveNote(note, vel, ch){
   const e = { tr:t, note, vel, lane, time:now, dur:0.25, live:true, judged:true, hit:true, target: t === sel, open: note === 46 };
   SEQ.events.push(e);
   if(SEQ.events.length > 500) SEQ.events.splice(0, SEQ.events.length - 500);
-  FOLLOW.lv[t] = Math.max(FOLLOW.lv[t], 0.35 + vel * 0.7); meter.hit[t] = 1;
+  FOLLOW.lv[t] = Math.max(FOLLOW.lv[t], 0.35 + vel * 0.7); meter.hit[t] = 1; spawnShot(lane, vel, t);
   if(T.id === "kick") GAME.kick = 1;
   if(T.id === "snare") GAME.snare = 1;
   GAME.flash[lane % 16] = Math.max(GAME.flash[lane % 16], T.kind === "fm" ? 0.9 : 0.4);
@@ -1193,7 +1193,7 @@ function keyDown(note, vel){
   const n = T.kind === "drum" ? (T.id === "kick" ? 36 : T.id === "snare" ? 38 : T.id === "hat" ? 42 : degMidi(deg, 4)) : degMidi(lane, Math.floor(note / 12) - 1);
   if(node) node.port.postMessage({ t:"now", tr:sel, note:n, vel:(vel || 0.8) * 0.85, dur: T.kind === "fm" ? 0 : 0.2, variant:Q[T.id + "_variant"] | 0 });
   held[note] = n;
-  spawnShot(lane, 0.5);
+  spawnShot(lane, 0.7, sel);
 }
 const held = {};
 function keyUp(note){
@@ -1201,7 +1201,7 @@ function keyUp(note){
   if(n !== undefined && node && TRACKS[sel].kind === "fm") node.port.postMessage({ t:"now", tr:sel, note:n, off:true });
 }
 function judgeHit(e, d, byPlayer){
-  e.judged = true; e.hit = true;
+  e.judged = true; e.hit = true; spawnShot(e.lane, e.vel || 0.7, e.tr);
   if(byPlayer) sendNote(e, AC.currentTime);
   const w = Q.hitWin / 1000;
   const grade = d < w * 0.35 ? 0 : d < w * 0.7 ? 1 : 2;
@@ -1238,6 +1238,7 @@ function updateJudging(){
     if(id === "bass") GAME.flash[e.lane % 16] = Math.max(GAME.flash[e.lane % 16], 0.6);
     if(id === "lead") spawnComet(e.tr, e.vel);
     meter.hit[e.tr] = 1;
+    spawnShot(e.lane, e.vel || 0.6, e.tr);
   }
 }
 
@@ -1275,7 +1276,8 @@ function spawnBurst(e, grade){
   GAME.bursts.push({ lane:e.lane, tr:e.tr, t:performance.now(), grade, z:1, col: grade === 0 ? 7 : grade === 1 ? 6 : 5, n: 14 - grade * 3, seed: Math.random() * 1e4 });
   if(GAME.bursts.length > 40) GAME.bursts.shift();
 }
-function spawnShot(lane, v){ GAME.shots.push({ lane, z:1.1, v:9 + v * 6, t:performance.now() }); if(GAME.shots.length > 24) GAME.shots.shift(); }
+const SHOT_SPEED = { kick:7, snare:8, hat:15, perc:9, bass:6, pad:4.5, lead:11 };
+function spawnShot(lane, v, tr){ tr = tr === undefined ? sel : tr; GAME.shots.push({ lane, tr, vel:clamp(v, 0.2, 1), z:1.1, v:(SHOT_SPEED[TRACKS[tr].id] || 9) * (0.85 + v * 0.3), t:performance.now() }); if(GAME.shots.length > 60) GAME.shots.shift(); }
 
 /* =====================================================================
    pages — what the FM-1's knobs do, like the firmwares' pages
@@ -1383,7 +1385,7 @@ precision highp float;
 in vec2 uv; out vec4 o;
 uniform vec2 uRes, uBend; uniform float uTime, uZ, uSides, uRound, uTwist, uFov, uRoll, uKick, uSnare, uEnergy, uFog, uGrid, uMode, uPhase, uStreak, uMiss;
 uniform float uWalls, uNeon, uStars, uNebula, uHat, uPad, uRipple, uEcho;
-uniform float uCity, uTod, uRain, uTowers, uSigns, uBass;
+uniform float uSolid, uCity, uTod, uRain, uTowers, uSigns, uBass, uShipLane; uniform vec3 uShipCol;
 uniform vec3 uPal[16]; uniform float uLane[16];
 uniform sampler2D uBack;
 const float PI = 3.14159265;
@@ -1543,17 +1545,21 @@ void main(){
   for(int i = 0; i < 16; i++){ if(float(i) == lane) glow = uLane[i]; }
   float streak = step(1. - uStreak * (.08 + uEnergy * .22), hash(vec2(lane, floor(w * 3. - fu)))) * smoothstep(.3, 0., abs(fu - .5) - .2);
   float shimmer = 1. + uRipple * .8 * sin(at * N * 4. + w * 9. - uTime * 7.);
-  float fog = exp(-z * uFog);
+  float fog = exp(-z * uFog * (1. + (1. - uSolid) * 2.2));
   float nearDim = .3 + .7 * smoothstep(.55, 1.15, z);
   // the colours: each lane its own neon, the rings cycle through them with depth
   vec3 laneC = mix(ramp(.75), neon(lane), uNeon);
   vec3 ringC = mix(ramp(.85), neon(floor(w) + 2.), uNeon);
+  float inShip = step(abs(lane - uShipLane), .5);
+  laneC = mix(laneC, uShipCol, inShip * .9);
+  ringC = mix(ringC, uShipCol, inShip * .75);
+  fill += inShip * .1;
   // see-through walls: the cosmos shows through, tinted by the wall's fill
-  float wa = clamp(uWalls * (fill * 3. + .15) * fog, 0., .92);
+  float wa = clamp(uWalls * (fill * 3. + .15) * fog * (.12 + uSolid * 1.05), 0., .95);
   vec3 col = mix(bg, ramp(fill + .15) , wa);
   vec3 lines = edge * laneC * .75 + ring * ringC * (.55 + uKick * .8) + echo * ringC * .3 + glow * laneC * .8 * (1. - edge) + streak * neon(lane + 3.) * .45;
   lines += uSnare * .25 * edge * neon(5.);
-  col += lines * fog * nearDim * shimmer;
+  col += lines * fog * nearDim * shimmer * (.35 + uSolid * .8);
   col += neon(0.) * uMiss * .35 * edge;
   col = mix(col, bg, smoothstep(10., 40., z));
   o = vec4(col, 1.);
@@ -1762,6 +1768,7 @@ function fillTri(ax, ay, bx, by, cx, cy, c, a){
 const fillQuad = (A, B, C, D, c, a) => { fillTri(A.x, A.y, B.x, B.y, C.x, C.y, c, a); fillTri(A.x, A.y, C.x, C.y, D.x, D.y, c, a); };
 
 /* sound → sight: the selected track's sound settings also move the picture */
+const SOLID = { v:0.8, sec:"", jump:0 };
 const CITY = { mix:0, tod:0.8 };
 const SS = { scope:0, glow:0, ripple:0, chroma:0, trail:0, twistJit:0, echo:0, nebula:0, wobble:0, wobRate:0 };
 function coupleSight(){
@@ -1824,6 +1831,15 @@ function render(now){
     const tgt = sc === 1 ? 0 : sc === 2 ? 1 : (() => { const x = 0.5 + 0.5 * Math.sin(simT * TAU / sh - 1.2); return x < 0.2 ? 0 : x > 0.8 ? 1 : (x - 0.2) / 0.6 * (x - 0.2) / 0.6 * (3 - 2 * (x - 0.2) / 0.6); })();
     CITY.mix += (tgt - CITY.mix) * Math.min(1, dt * 2.5);
     CITY.tod = Q.dayLen > 0.5 ? (Q.tod + simT / Q.dayLen) % 1 : Q.tod; }
+  { // the tunnel is faded in breakdowns and solid in build-ups; every new section is a jump
+    let tgt = 0.75;
+    if(!following() && SEQ.playing){
+      const s = SEQ.section, pr = clamp(SEQ.secBar / Math.max(1, SEQ.secLen), 0, 1);
+      tgt = s === "BREAK" ? 0.12 : s === "BUILD" ? 0.3 + pr * 0.7 : s === "DROP" ? 1 : s === "INTRO" ? 0.5 : 0.8;
+      if(SOLID.sec !== s){ if(SOLID.sec){ SOLID.jump = 1; CAM.z += s === "DROP" ? 3 : 1.5; GAME.hitPulse = Math.max(GAME.hitPulse, s === "DROP" ? 1 : 0.5); toast(s); } SOLID.sec = s; }
+    } else if(following()) tgt = 0.35 + 0.65 * clamp(lvSm[TI.bass] + lvSm[TI.kick] * 0.5 + 0.3, 0, 1);
+    SOLID.v += (tgt - SOLID.v) * Math.min(1, dt * (tgt > SOLID.v ? 1.6 : 3.5));
+    SOLID.jump *= Math.pow(0.04, dt); }
   const V = Q.view | 0;
   // the back layer: the cosmos's objects
   BUF = BK; BK.fill(0);
@@ -1850,6 +1866,9 @@ function render(now){
   gl.uniform1f(U.uMode, V === 0 ? 0 : 1); gl.uniform1f(U.uPhase, CAM.phase); gl.uniform1f(U.uStreak, Q.streaks); gl.uniform1f(U.uMiss, GAME.missFlash);
   gl.uniform1f(U.uWalls, Q.walls); gl.uniform1f(U.uNeon, Q.neon); gl.uniform1f(U.uStars, Q.stars); gl.uniform1f(U.uNebula, SS.nebula);
   gl.uniform1f(U.uHat, lvSm[TI.hat]); gl.uniform1f(U.uPad, Math.max(lvSm[TI.pad], lvSm[TI.lead] * 0.4)); gl.uniform1f(U.uRipple, SS.ripple); gl.uniform1f(U.uEcho, SS.echo);
+  gl.uniform1f(U.uShipLane, Math.floor(GAME.shipA) % Math.max(1, CAM.sides));
+  { const nc3 = NEON[TRACK_NEON[sel] % 8]; gl.uniform3f(U.uShipCol, nc3[0] / 255, nc3[1] / 255, nc3[2] / 255); }
+  gl.uniform1f(U.uSolid, clamp(SOLID.v + SOLID.jump * 0.5, 0, 1.2));
   gl.uniform1f(U.uCity, CITY.mix); gl.uniform1f(U.uTod, CITY.tod); gl.uniform1f(U.uRain, Q.rain); gl.uniform1f(U.uTowers, Q.towers); gl.uniform1f(U.uSigns, Q.signs); gl.uniform1f(U.uBass, lvSm[TI.bass]);
   gl.uniform3fv(U.uPal, pal); gl.uniform1fv(U.uLane, GAME.flash);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -1966,7 +1985,7 @@ function drawRun(atime, beat){
     else diamond(e.lane + 0.5, z, 0.85, c, 0.8 * fade, true);
   }
   // the judge ring, and the waveform wrapped round it
-  ringAt(Z_SHIP, 1, PAL[Q.mode === 1 ? 7 : 5], 0.35 + GAME.hitPulse * 0.5, 1);
+  ringAt(Z_SHIP, 1, tcol(sel), 0.5 + GAME.hitPulse * 0.5, 1);
   drawScopeRing();
   drawXY();
   if(Q.mode === 1 && Q.hud && !following()){
@@ -1974,7 +1993,7 @@ function drawRun(atime, beat){
     for(let l = 0; l < N; l++){ proj(l + 0.5, Z_SHIP * 0.93, 1.02, _a); text(NOTE_NAMES[(sc[l] + (Q.root | 0)) % 12], _a.x, _a.y - 2, l === GAME.shipLane ? PAL[7] : PAL[4], 1, "c"); }
   }
   const tn = performance.now();
-  GAME.shots = GAME.shots.filter(s => { s.z += s.v * 0.016; if(s.z > zMax) return false; proj(s.lane + 0.5, s.z, 0.9, _a); proj(s.lane + 0.5, s.z + 0.3, 0.9, _b); line(_a.x, _a.y, _b.x, _b.y, PAL[7], 0.9); return true; });
+  GAME.shots = GAME.shots.filter(s => { s.z += s.v * 0.016; if(s.z > zMax) return false; drawShot(s, zMax); return true; });
   GAME.bursts = GAME.bursts.filter(b => {
     const age = (tn - b.t) / 1000; if(age > 0.55) return false;
     proj(b.lane + 0.5, Z_SHIP, 0.95, _a);
@@ -1985,6 +2004,25 @@ function drawRun(atime, beat){
     const rr = age * 70; ellipse(_a.x, _a.y, rr, rr * 0.7, 0, bc, 0.7 * (1 - age / 0.55));
     return true; });
   drawShip();
+}
+/* every sounding note fires its own projectile from the ship, in its track's colour and shape */
+function drawShot(s, zMax){
+  const id = TRACKS[s.tr].id, c = tcol(s.tr), z = s.z, f = clamp(1 - (z - Z_SHIP) / (zMax - Z_SHIP + 0.01), 0, 1) * (0.55 + s.vel * 0.45), l = s.lane + 0.5;
+  if(id === "kick"){ ringAt(z, 1, c, 0.9 * f, 6); ringAt(z - 0.2, 0.94, c, 0.45 * f, 6); }
+  else if(id === "snare"){ ringAt(z, 0.97, c, 0.85 * f, 3, true); ringAt(z - 0.3, 0.8, PAL[7], 0.5 * f, 2, true); }
+  else if(id === "hat"){ proj(l, z, 1, _a); proj(l, z + 0.55, 1, _b); line(_a.x, _a.y, _b.x, _b.y, c, f); proj(l, z + 0.55, 0.9, _c); line(_b.x, _b.y, _c.x, _c.y, PAL[7], f); }
+  else if(id === "perc"){ const sp = Math.sin(z * 3) * 0.28; diamond(l + sp, z, 0.82, c, f, true); diamond(l - sp, z + 0.25, 0.82, c, f * 0.5, false); }
+  else if(id === "bass"){
+    proj(l - 0.22, z, 1, _a); proj(l + 0.22, z, 1, _b); proj(l + 0.22, z + 0.9, 1, _c); proj(l - 0.22, z + 0.9, 1, _d);
+    fillQuad(_a, _b, _c, _d, c, f * 0.8); line(_a.x, _a.y, _d.x, _d.y, PAL[7], f); line(_b.x, _b.y, _c.x, _c.y, PAL[7], f);
+  }
+  else if(id === "pad"){
+    for(let k = -1.5; k <= 1.5; k += 0.5){ proj(l + k, z + Math.abs(k) * 0.12, 0.9, _a); proj(l + k + 0.5, z + Math.abs(k + 0.5) * 0.12, 0.9, _b); line(_a.x, _a.y, _b.x, _b.y, c, f * 0.7); }
+  }
+  else { // lead: a bolt, wings and a long trail
+    proj(l, z + 0.4, 1, _a); proj(l - 0.28, z, 1, _b); proj(l + 0.28, z, 1, _c); proj(l, z - 0.7, 1, _d);
+    line(_a.x, _a.y, _b.x, _b.y, c, f); line(_a.x, _a.y, _c.x, _c.y, c, f); line(_a.x, _a.y, _d.x, _d.y, PAL[7], f); line(_b.x, _b.y, _d.x, _d.y, c, f * 0.6); line(_c.x, _c.y, _d.x, _d.y, c, f * 0.6);
+  }
 }
 /* a note the FM-1 played: it launches from the ring and flies away down its lane */
 function drawLive(e, now, beat, zMax){
@@ -2045,7 +2083,7 @@ function drawScopeRing(){
   for(let i = 0; i <= n; i++){
     const v = WAVE[o + (i % n) * 4] || 0;
     proj(i / n * N, Z_SHIP + 0.02, 1.04 + v * amp, _a);
-    if(i){ line(px, py, _a.x, _a.y, nc(6), 0.9); } else { fx = _a.x; fy = _a.y; }
+    if(i){ line(px, py, _a.x, _a.y, tcol(sel), 0.95); } else { fx = _a.x; fy = _a.y; }
     px = _a.x; py = _a.y;
   }
 }
@@ -2069,7 +2107,7 @@ function drawXY(){
   let px = 0, py = 0;
   for(let i = 0; i < 300; i++){
     const x = cx + WAVE[i * 2] * s, y = cy - WAVE[i * 2 + d] * s;
-    if(i) line(px, py, x, y, i % 2 ? nc(1) : nc(0), 0.55); px = x; py = y;
+    if(i) line(px, py, x, y, i % 2 ? tcol(sel) : PAL[7], 0.6); px = x; py = y;
   }
 }
 

@@ -193,6 +193,12 @@ The HUD is drawn into the picture. It shows the page and track, K1–K4 (each in
 FOLLOW) and world, the score and combo, the section, and the evolve bar. Turn **HUD on output** off for a clean
 projection.
 
+### Projectiles, the player's colour, and the sections
+
+- Every sounding note fires its own projectile from the ship, in its track's colour: kick a shockwave ring, snare a dotted double ring, hats a fast needle, perc a spinning diamond, bass a fat beam, lead a winged bolt, pad a wide wave.
+- The judge ring, the waveform ring, the XY scope and the lane the ship is in take the selected track's colour, separate from the rest of the tunnel.
+- The tunnel follows the arc: faded and ghostly in a BREAK, solidifying through a BUILD, fully solid on the DROP, and every new section is a jump (a push forward and a flash).
+
 ### Full screen
 
 **⛶ Full screen** (stage bar), the **`** key (or Shift+F), or a double-click on the picture hides the panel, the emulator and the bars and fills the window (and the browser's full screen). Esc, ` or a double-click brings them back. The FM-1 keeps working while they're hidden.
