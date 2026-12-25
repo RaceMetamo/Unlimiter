@@ -50,11 +50,39 @@
   .knob b{display:block;font:11px var(--mono);color:var(--text)} .knob span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .knob.mod-on span{color:var(--hot)}
   #lcd{grid-column:span 5;padding:0;display:flex;flex-direction:column;border-top-color:var(--fx)} #lcd canvas{width:100%;height:112px;aspect-ratio:auto} #lcdText{font:12.5px var(--mono);padding:7px 10px;color:#a9e6d8;display:flex;justify-content:space-between;gap:8px;min-height:32px}
   .trans{display:grid;grid-template-columns:repeat(3,1fr);gap:6px} .trans button{padding:10px 4px} .rec.on{background:#d8483c;border-color:#d8483c;color:#fff}
+  .sels{display:flex;gap:6px} .sels select{flex:1;min-width:0}
   #pads{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:6px;margin:12px 0} .pad{height:58px;padding:4px;border-radius:6px;font-size:11px;overflow:hidden;border-bottom:3px solid var(--accent);background:#2b3035;touch-action:manipulation}
   .pad b{display:block;font-size:14px} .pad.on{background:var(--accent);color:#14181a} .pad.hit{box-shadow:0 0 14px var(--accent)} .pad.quiet{opacity:.4} .pad span{white-space:nowrap}
   #keys{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:5px} .stepkey{height:56px;padding:0;border-radius:5px;background:#24282b;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:7px 0;touch-action:manipulation}
   .stepkey i{width:60%;height:7px;border-radius:4px;background:#3a4046} .stepkey.on{background:#30363a;color:var(--text);border-color:var(--accent)} .stepkey.on i{background:var(--accent);box-shadow:0 0 8px var(--accent)} .stepkey.q{background:#2e3438} .stepkey.add{background:#24282b!important;border-style:dashed} .stepkey.add i{background:var(--accent)} .stepkey.cut i{background:#3a4046;box-shadow:none} .stepkey.cut{opacity:.5} .stepkey.off{opacity:.25;pointer-events:none} .stepkey.now{box-shadow:inset 0 0 0 2px #fff} .stepkey.sharp{background:#101214}
   .modes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+  /* ---- shophouse skin: celadon enamel, ivory knobs, buttons lit from inside, ink tank ---- */
+  #front{--drum:#ff7fb2;--synth:#cda6ff;--fx:#c9ee72;--ink:#2b1730;position:relative;padding:18px 20px 20px;border:0;border-radius:16px;color:var(--ink);
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .2 0 0 0 0 .15 0 0 0 .28 -.05'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"),linear-gradient(165deg,#cfe3cf,#a9c9b3 45%,#8fb39d);
+    box-shadow:inset 0 2px 1px #f3fff2,inset 0 -3px 3px #55786a,inset 2px 0 1px #dcefdc,0 18px 40px rgba(0,0,0,.55),0 3px 0 #48685a}
+  #front .screw{position:absolute;width:13px;height:13px;border-radius:50%;background:linear-gradient(var(--a,35deg),transparent 44%,#3d2a1c 44% 56%,transparent 56%),radial-gradient(circle at 35% 30%,#f2dcae,#a88148 70%);box-shadow:0 1px 1px #fff8,inset 0 -1px 1px #0006}
+  #crown{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;margin:0 8px 14px;align-items:stretch} #plate{display:flex;flex-direction:column;justify-content:center;font-weight:800;font-size:21px;letter-spacing:.05em;line-height:1.1;text-shadow:0 1px 0 #eaffea} #plate small{font-weight:500;font-size:11.5px;letter-spacing:0}
+  #tank{position:relative;height:84px;border-radius:42px;overflow:hidden;background:#150b19;box-shadow:inset 0 5px 12px #000,0 0 0 4px #c9a56a,0 0 0 5px #6f5228,0 2px 3px 5px #fff7} #tank canvas{width:100%;height:100%;display:block}
+  #tank::after{content:"";position:absolute;inset:5px 26px auto;height:20px;border-radius:20px;background:linear-gradient(#ffffff59,#fff0);pointer-events:none}
+  #tiles{height:26px;margin:0 -20px 14px;border-block:2px solid #c9a56a;box-shadow:0 1px 0 #fff8,0 -1px 0 #0003;background:#f3ead6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='22'%3E%3Cpath d='M11 1 21 11 11 21 1 11Z' fill='%23d9487d'/%3E%3Ccircle cx='11' cy='11' r='4.4' fill='%23f7d774'/%3E%3Ccircle cx='33' cy='11' r='9.5' fill='%232f7f6d'/%3E%3Cpath d='M33 1.5Q34 10 42.5 11 34 12 33 20.5 32 12 23.5 11 32 10 33 1.5Z' fill='%23f3ead6'/%3E%3Ccircle cx='33' cy='11' r='2' fill='%23d9487d'/%3E%3C/svg%3E") 0 0/44px 22px}
+  #front .mod{border:0!important;border-radius:9px;padding:9px 11px 11px;background:linear-gradient(#0f3a2c1f,#0f3a2c0d);box-shadow:inset 0 2px 3px #1f473966,inset 0 -1px 0 #f2fff2aa}
+  #front .mod h3{color:var(--ink);font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:8px;text-shadow:0 1px 0 #e9ffe9} #front .mod h3::after{content:"";flex:1;height:1px;background:#2b173055;box-shadow:0 1px 0 #f3fff388}
+  #front .knob{width:70px;color:var(--ink)} #front .knob svg{width:58px;height:58px;overflow:visible} #front .knob b{color:var(--ink);font-weight:600} #front .knob.mod-on span{color:#8d1450;font-weight:700} #front :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  #front .knob .v{stroke:var(--accent);filter:drop-shadow(0 0 2px var(--accent))}
+  #front button{color:#f4e6f0;border:0;border-radius:6px;background:linear-gradient(#573560,#38203f);box-shadow:0 0 0 1px #1d0f22,0 3px 0 #1d0f22,0 4px 5px #0006,inset 0 1px 0 #9a74a5;transition:transform .05s}
+  #front button:hover{background:linear-gradient(#67416f,#43284b)} #front button:active{transform:translateY(2px);box-shadow:0 0 0 1px #1d0f22,0 1px 0 #1d0f22,inset 0 1px 2px #0008}
+  #front button.on{color:#260f22;background:radial-gradient(ellipse at 50% 42%,#fff,var(--accent) 62%);box-shadow:0 0 0 1px #1d0f22,0 3px 0 #1d0f22,0 0 14px var(--accent)} #front .rec.on{--accent:#ff9d5c}
+  #front select{color:#f4e6f0;background-color:#2b1730;border:0;box-shadow:inset 0 2px 4px #000a,0 1px 0 #f3fff3aa}
+  #front #lcd{padding:0;background:#150b19;box-shadow:inset 0 3px 8px #000,0 0 0 3px #2b1730,0 2px 0 3px #f3fff399;overflow:hidden} #front #lcdText{color:#d5f59a}
+  #front .sw{gap:7px} #front .trans{gap:9px} #front .modes{gap:9px;margin-bottom:12px} #front #pads{gap:9px;margin:18px 0 16px}
+  #front .pad{height:64px;border-radius:9px;background:linear-gradient(#4a2c52,#331c3a)} #front .pad::before{content:"";display:block;width:70%;height:5px;margin:1px auto 4px;border-radius:4px;background:color-mix(in srgb,var(--accent) 45%,#1d0f22)} #front .pad.hit::before,#front .pad.on::before{background:#fff;box-shadow:0 0 8px #fff} #front .pad.hit{box-shadow:0 0 0 1px #1d0f22,0 3px 0 #1d0f22,0 0 22px var(--accent)}
+  #front #keys{gap:7px;padding:10px;border-radius:10px;background:#0f3a2c26;box-shadow:inset 0 2px 4px #1f473988,inset 0 -1px 0 #f2fff2aa}
+  #front .stepkey{height:64px;color:var(--ink);background:linear-gradient(#fffaf0,#e2d6bf);box-shadow:0 0 0 1px #6b5a48,0 4px 0 #a8967c,0 5px 6px #0005,inset 0 1px 0 #fff} #front .stepkey.q{background:linear-gradient(#f3dfc0,#d8bf97)} #front .stepkey i{height:12px;background:#4a3a45;box-shadow:inset 0 1px 2px #000}
+  #front .stepkey.on{color:#260f22;background:radial-gradient(ellipse at 50% 55%,#fff,var(--accent) 85%);box-shadow:0 0 0 1px #1d0f22,0 4px 0 #6d5577,0 0 12px var(--accent)} #front .stepkey.on.now{box-shadow:0 0 0 3px #2b1730,0 4px 0 3px #1d0f22,0 0 16px 4px #fff}
+  #front .stepkey.on i,#front .stepkey.add i{background:radial-gradient(#fff,var(--accent) 75%);box-shadow:0 0 12px var(--accent)} #front .stepkey.cut i{background:#4a3a45;box-shadow:none} #front .stepkey.add{background:linear-gradient(#fffaf0,#e2d6bf)!important;outline:2px dashed #2b1730;outline-offset:-4px}
+  #front .stepkey.sharp{color:#f4e6f0;background:linear-gradient(#4a2c52,#2b1730);box-shadow:0 0 0 1px #1d0f22,0 4px 0 #1d0f22} #front .stepkey.now{box-shadow:0 0 0 3px #2b1730,0 4px 0 3px #1d0f22,0 0 16px 4px #fff}
+  @media(prefers-reduced-motion:reduce){#front button{transition:none}}
+  @container (max-width:480px){#crown{grid-template-columns:1fr!important}}
   @container (max-width:860px){.deck>*{grid-column:span 6!important} #lcd{grid-column:1/-1!important} #pads{grid-template-columns:repeat(7,1fr)} #keys{grid-template-columns:repeat(8,1fr)}}
   @container (max-width:480px){.deck>*{grid-column:1/-1!important}}
   @media(max-width:1000px){body{display:block;overflow:auto} #panel{width:auto;border:0} #stage{overflow:visible} #top{flex-wrap:wrap} #cv{width:100%} .scroll{max-width:calc(100vw - 32px)}}
@@ -83,6 +111,9 @@
       <button id="copy">Copy</button><button id="paste" disabled>Paste here</button><button id="clear">Clear to Init</button>
     </div>
   </div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <radialGradient id="capG" cx="38%" cy="28%" r="80%"><stop offset="0" stop-color="#fffdf6"/><stop offset=".6" stop-color="#eadfc8"/><stop offset="1" stop-color="#b8a686"/></radialGradient>
+    <linearGradient id="skirtG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d4a76"/><stop offset="1" stop-color="#24122a"/></linearGradient></defs></svg>
   <div id="front"></div>
   <div id="grid">
   <div class="tabs" id="barTabs"></div>
@@ -298,10 +329,10 @@ const ARC = (a, b) => { const p = t => { const r = (t * 270 - 225) * Math.PI / 1
 function knob(box, text, key, min, max, show, mid){
   const k = el("div", "knob"), out = el("b"); k.tabIndex = 0; k.dataset.f = "k" + key; k.setAttribute("role", "slider"); k.setAttribute("aria-label", text); k.setAttribute("aria-valuemin", min); k.setAttribute("aria-valuemax", max);
   k.title = text + ": drag up or down, wheel, or arrow keys. Double-click to modulate it.";
-  k.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="none" stroke="#3a4046" stroke-width="3" d="' + ARC(0, 1) + '"/><path class="v" fill="none" stroke="var(--accent)" stroke-width="3"/><circle cx="24" cy="24" r="14" fill="#2f353a" stroke="#4a5157"/><line class="p" x1="24" y1="13" x2="24" y2="20" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><circle class="q" r="2.6" fill="var(--hot)"/></svg>';
-  k.append(el("span", "", text), out); const [arc, ptr, dot] = [".v", ".p", ".q"].map(s => k.querySelector(s)), norm = v => clamp((v - min) / (max - min), 0, 1);
+  k.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="none" stroke="#2b1730" stroke-width="4" stroke-linecap="round" d="' + ARC(0, 1) + '"/><path class="v" fill="none" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="24" cy="28" rx="15" ry="14" fill="#0c2a20" opacity=".35"/><circle cx="24" cy="24" r="15.5" fill="url(#skirtG)"/><g class="p"><circle cx="24" cy="24" r="14" fill="none" stroke="#8a6494" stroke-width="2.4" stroke-dasharray="1.6 2.8"/></g><circle cx="24" cy="23.4" r="11" fill="url(#capG)"/><g class="p"><line x1="24" y1="9.5" x2="24" y2="19" stroke="#d9487d" stroke-width="2.8" stroke-linecap="round"/></g><circle class="q" r="3" fill="#fff" stroke="#8d1450" stroke-width="1.6"/></svg>';
+  k.append(el("span", "", text), out); const [arc, dot] = [".v", ".q"].map(s => k.querySelector(s)), ptrs = k.querySelectorAll(".p"), norm = v => clamp((v - min) / (max - min), 0, 1);
   let was = null, live = null; const paint = () => { const v = Math.round(shown(key)), on = modOn && Drive && Drive.isModulated(key), q = on ? Q[key] : null; if(v === was && q === live) return; was = v; live = q;
-    const a = norm(v); arc.setAttribute("d", mid ? ARC(.5, Math.abs(a - .5) < .002 ? .502 : a) : ARC(0, Math.max(.002, a))); ptr.setAttribute("transform", "rotate(" + (a * 270 - 135) + " 24 24)"); out.textContent = show ? show(v) : v; k.setAttribute("aria-valuenow", v); k.setAttribute("aria-valuetext", out.textContent);
+    const a = norm(v); arc.setAttribute("d", mid ? ARC(.5, Math.abs(a - .5) < .002 ? .502 : a) : ARC(0, Math.max(.002, a))); ptrs.forEach(e => e.setAttribute("transform", "rotate(" + (a * 270 - 135) + " 24 24)")); out.textContent = show ? show(v) : v; k.setAttribute("aria-valuenow", v); k.setAttribute("aria-valuetext", out.textContent);
     k.classList.toggle("mod-on", !!on); dot.style.display = on ? "" : "none"; if(on){ const r = (norm(q) * 270 - 225) * Math.PI / 180; dot.setAttribute("cx", 24 + 20 * Math.cos(r)); dot.setAttribute("cy", 24 + 20 * Math.sin(r)); } };
   const go = v => { setKey(key, clamp(v, min, max)); lastTouch = text + " " + (show ? show(Math.round(shown(key))) : Math.round(shown(key))); if(rows[key]) rows[key].refresh(); };
   k.onpointerdown = e => { if(e.button) return; k.setPointerCapture(e.pointerId); k.focus(); if(byKey.has(key) || key === "bpm") remember(); let y = e.clientY, v = shown(key); k.onpointermove = m => { v = clamp(v + (y - m.clientY) * (max - min) / (m.shiftKey ? 900 : 180), min, max); y = m.clientY; go(v); }; };
@@ -314,6 +345,8 @@ async function strike(i, note){ try{ if(!await audio()) return; await AC.resume(
 const homeNote = k => { const p = pat(); for(let i = 0; i < 128; i++) if(p[noteByte(k, i)] < 128) return p[noteByte(k, i)]; return 60; };
 function drawFront(){
   if(!front) return; const box = $("front"), p = pat(), focus = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.f : null, synth = isSynth(), k = synthIx(), o = synth ? SYNTH(k) : DRUM(part), n = pre(part); box.innerHTML = ""; knobs = {};
+  [["7px","auto","auto","7px",35],["7px","7px","auto","auto",110],["auto","auto","7px","7px",70],["auto","7px","7px","auto",10]].forEach(([t, r, b, l, a]) => { const e = el("i", "screw"); Object.assign(e.style, { top: t, right: r, bottom: b, left: l }); e.style.setProperty("--a", a + "deg"); box.append(e); });
+  const crown = el("div"), plate = el("div", "", "UNLIMITER"), tank = el("div"), tiles = el("div"); crown.id = "crown"; plate.id = "plate"; tank.id = "tank"; tiles.id = "tiles"; plate.append(el("small", "", "Pattern workbench")); tank.append(TK); crown.append(plate, tank); box.append(crown, tiles);
   const deck = el("div", "deck"), sec = synth ? "sec-synth" : "sec-drum";
   const mod = (title, span, cls) => { const m = el("div", "mod " + (cls || sec)); m.style.gridColumn = "span " + span; if(title) m.append(el("h3", "", title)); deck.append(m); return m; }, kn = m => { const d = el("div", "kn"); m.append(d); return d; };
   const sws = m => { const d = el("div", "sw"); m.append(d); return d; }, btn = (d, id, text, on, fn, cls) => { const b = el("button", (cls || "") + (on ? " on" : ""), text); b.dataset.f = id; b.setAttribute("aria-pressed", !!on); b.onclick = fn; d.append(b); return b; };
@@ -328,14 +361,14 @@ function drawFront(){
   btn(tg, "prev", "Pattern −", false, () => goSlot(slot - 1)); btn(tg, "next", "Pattern +", false, () => goSlot(slot + 1)); btn(tg, "print", "Print", false, printNow);
   const pt = mod("Pattern", 3, "sec-fx"), pk = kn(pt); knob(pk, "Tempo", "bpm", 20, 300); knob(pk, "Swing", "swing", 0, 25, v => 50 + v + "%"); knob(pk, "Accent", synth ? "acc.s" : "acc.d", 0, 127);
   // the selected part
-  const os = mod(partName(part) + " oscillator", 4);
-  if(synth){ const t = p[o + 2] & 15; sel(os, "Oscillator type", OSC, t, (q, v) => q[o + 2] = v); if(t >= 13) sel(os, "PCM wave", SYNTH_WAVES, p[o], (q, v) => q[o] = v); const d = kn(os); knob(d, OSC_EDIT[t][0], n + "e1", 0, 127); knob(d, OSC_EDIT[t][1], n + "e2", 0, 127); knob(d, "Glide", n + "glide", 0, 127); knob(d, "Tune", n + "tune", 0, 101, v => (v > 50 ? "+" : "") + (v - 50), 1);
+  const os = mod(partName(part) + " oscillator", synth ? 4 : 6), pick2 = el("div", "sels"); os.append(pick2);   // both layouts are the same height, so pads never move under a finger
+  if(synth){ const t = p[o + 2] & 15; sel(pick2, "Oscillator type", OSC, t, (q, v) => q[o + 2] = v); if(t >= 13) sel(pick2, "PCM wave", SYNTH_WAVES, p[o], (q, v) => q[o] = v); const d = kn(os); knob(d, OSC_EDIT[t][0], n + "e1", 0, 127); knob(d, OSC_EDIT[t][1], n + "e2", 0, 127); knob(d, "Glide", n + "glide", 0, 127); knob(d, "Tune", n + "tune", 0, 101, v => (v > 50 ? "+" : "") + (v - 50), 1);
     const fl = mod("Filter", 4), fk = kn(fl); knob(fk, "Cutoff", n + "cut", 0, 127); knob(fk, "Resonance", n + "res", 0, 127); knob(fk, "EG int", n + "egi", 0, 127, signed, 1); knob(fk, "Drive", n + "drv", 0, 127); const fs = sws(fl); FILTERS.forEach((t, i) => btn(fs, "ft" + i, t, (p[o + 6] & 3) === i, () => edit(q => { q[o + 6] = i; })));
-  } else { sel(os, "Drum wave", DRUM_WAVES, p[o], (q, v) => q[o] = v); knob(kn(os), "Pitch", n + "pit", 0, 127, signed, 1); }
-  const am = mod("Amp", 4), ak = kn(am); knob(ak, "Level", n + "lvl", 0, 127); knob(ak, "Pan", n + "pan", 0, 127, signed, 1); knob(ak, "EG time", n + "eg", 0, 127); const as = sws(am); flag(as, "Amp EG", sw, 16); flag(as, "Roll", sw, 8); wflag(as, "Accent", 22); wflag(as, "Swing", 18);
-  const md = mod("Modulation", synth ? 6 : 4), mk = kn(md); knob(mk, "Speed", n + "mspd", 0, 127); knob(mk, "Depth", n + "mdep", 0, 127, signed, 1);
+  } else { sel(pick2, "Drum wave", DRUM_WAVES, p[o], (q, v) => q[o] = v); knob(kn(os), "Pitch", n + "pit", 0, 127, signed, 1); }
+  const am = mod("Amp", synth ? 4 : 6), ak = kn(am); knob(ak, "Level", n + "lvl", 0, 127); knob(ak, "Pan", n + "pan", 0, 127, signed, 1); knob(ak, "EG time", n + "eg", 0, 127); const as = sws(am); flag(as, "Amp EG", sw, 16); flag(as, "Roll", sw, 8); wflag(as, "Accent", 22); wflag(as, "Swing", 18);
+  const md = mod("Modulation", 6), mk = kn(md); knob(mk, "Speed", n + "mspd", 0, 127); knob(mk, "Depth", n + "mdep", 0, 127, signed, 1);
   const m1 = sws(md); MODTYPES.forEach((t, i) => btn(m1, "mt" + i, t, ((p[mo] >> 4) & 7) === i, () => bits(mo, 0x70, 4)(i))); flag(m1, "BPM sync", mo, 128); const m2 = sws(md); (synth ? [0,1,2,3,4,5] : [0,4,5]).forEach(i => btn(m2, "md" + i, DESTS[i], (p[mo] & 7) === i, () => bits(mo, 7, 0)(i)));
-  const fx = mod("Effects", synth ? 6 : 12, "sec-fx"), f1 = sws(fx); f1.style.margin = "0 0 8px"; [0, 1, 2].forEach(i => btn(f1, "fx" + i, "Edit FX" + (i + 1), fxTab === i, () => { fxTab = i; drawFront(); }));
+  const fx = mod("Effects", 6, "sec-fx"), f1 = sws(fx); f1.style.margin = "0 0 8px"; [0, 1, 2].forEach(i => btn(f1, "fx" + i, "Edit FX" + (i + 1), fxTab === i, () => { fxTab = i; drawFront(); }));
   const at = FX(fxTab), ft = p[at] & 15; sel(fx, "Effect type", FXN, ft, (q, v) => q[at] = v); const fk2 = kn(fx); knob(fk2, FX_EDIT[ft][0], "fx" + (fxTab + 1) + ".e1", 0, 127); knob(fk2, FX_EDIT[ft][1], "fx" + (fxTab + 1) + ".e2", 0, 127);
   const f2 = sws(fx); flag(f2, "Send part", sw, 4); [0, 1, 2].forEach(i => btn(f2, "to" + i, "to FX" + (i + 1), Math.min(2, p[sw] & 3) === i, () => bits(sw, 3, 0)(i))); const f3 = sws(fx); CHAINS.forEach((t, i) => btn(f3, "ch" + i, t, (p[12] & 3) === i, () => edit(q => { q[12] = i; })));
   box.append(deck);
@@ -356,9 +389,18 @@ function drawFront(){
     b.className = "stepkey" + (i % 4 ? "" : " q") + (on ? " on" : "") + (i >= lastStep(p) ? " off" : ""); b.dataset.s = s; b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", "Step " + (i + 1)); b.append(el("i"), el("span", "", synth && !acc && on ? noteName(p[noteByte(k, s)]) : i + 1));
     b.onclick = () => edit(q => { if(acc) q[A + 2 + (s >> 3)] ^= 1 << (s & 7); else if(synth) q[noteByte(k, s)] ^= 128; else setStep(q, part, s, !getStep(q, part, s)); }); cells.push({ c: b, f: get, s, on }); keys.append(b); }
   box.append(ms, keys); if(focus){ const f = [...box.querySelectorAll("[data-f]")].find(e => e.dataset.f === focus); if(f) f.focus({ preventScroll: true }); } }
+/* the ink tank: one drop per part, thrown up by its own hits; synth Drive makes the ink hotter */
+const TK = el("canvas"), TW = 240, TH = 36; TK.width = TW; TK.height = TH; TK.setAttribute("aria-hidden", "true"); const tg2 = TK.getContext("2d"), tim = tg2.createImageData(TW, TH), rise = new Float32Array(14), CALM = matchMedia("(prefers-reduced-motion: reduce)").matches; let heat = 0;
+function paintTank(now){
+  const p = livePat, t = CALM ? 0 : now / 1000, X = [], Y = [], S = []; let h = 0; for(let k = 0; k < 5; k++) h = Math.max(h, clamp(Q["s" + (k + 1) + ".drv"], 0, 127) / 127 * env[9 + k]); heat += (h - heat) * .08;
+  for(let i = 0; i < 14; i++){ rise[i] += (env[i] - rise[i]) * (env[i] > rise[i] ? .35 : .05); X[i] = (i + .5) / 14 * TW + Math.sin(t * .5 + i * 2.1) * 6; Y[i] = TH * (.95 - rise[i] * .6) + Math.sin(t * .8 + i) * 1.6; S[i] = 22 + rise[i] * 60; }
+  const D = tim.data; for(let y = 0, o = 0; y < TH; y++) for(let x = 0; x < TW; x++, o += 4){ let f = Math.max(0, (y - TH * .8) / TH) * 3.2, d = 0; for(let i = 0; i < 14; i++){ const dx = x - X[i], dy = y - Y[i], v = S[i] / (dx * dx + dy * dy * 1.6 + 8); f += v * .5; if(i < 9) d += v; else d -= v; }
+    const m = clamp((f - .75) * 3, 0, 1), g0 = Math.min(1, f * .55), c = clamp(d * .35 + .5, 0, 1), w = clamp(f - 1.6 + heat, 0, .75);   // pink ink for drums, lilac for synths
+    const r = 205 + 50 * c, gg = 150 - 45 * c, b = 255 - 85 * c; D[o] = 21 + g0 * 50 + m * (r + (255 - r) * w - 60); D[o + 1] = 11 + g0 * 12 + m * (gg + (255 - gg) * w - 20); D[o + 2] = 25 + g0 * 48 + m * (b + (255 - b) * w - 60); D[o + 3] = 255; }
+  tg2.putImageData(tim, 0, 0); }
 const mode = () => keyMode === "keys" && !isSynth() ? "steps" : keyMode;
 function goSlot(i){ slot = (i + NPAT) % NPAT; bar = 0; pass = []; lastLoop = null; hand = {}; $("slot").value = slot; followNotes(); draw(); }
-function paintFront(){ if(!front) return; for(const k in knobs) knobs[k](); const t = $("lcdText"); if(!t) return; const p = pat(), a = label(slot) + "  " + str(p, 0, 8).trimEnd() + "  " + (Q.bpm || tempo(p)).toFixed(1), b = lastTouch || partName(part); if(t.firstChild.textContent !== a) t.firstChild.textContent = a; if(t.lastChild.textContent !== b) t.lastChild.textContent = b;
+function paintFront(){ if(!front) return; paintTank(performance.now()); for(const k in knobs) knobs[k](); const t = $("lcdText"); if(!t) return; const p = pat(), a = label(slot) + "  " + str(p, 0, 8).trimEnd() + "  " + (Q.bpm || tempo(p)).toFixed(1), b = lastTouch || partName(part); if(t.firstChild.textContent !== a) t.firstChild.textContent = a; if(t.lastChild.textContent !== b) t.lastChild.textContent = b;
   document.querySelectorAll("[data-pad]").forEach(e => e.classList.toggle("hit", env[e.dataset.pad] > .35)); }
 
 /* ============================ panel ============================ */

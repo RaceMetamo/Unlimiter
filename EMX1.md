@@ -28,6 +28,9 @@ Nothing before Print changes your pattern. Striped cells were added, faded cells
 **Panel view** is for playing: knobs, part pads and 16 step keys, with the same controls as the hardware in the
 suite's own layout. **Grid view** shows all parts and the piano roll. Both edit the same pattern.
 
+The panel is an original design (celadon enamel, ivory knobs, a tile strip after Singapore's shophouses), not a copy of
+Korg's. In the ink tank, one drop per part jumps with its hits: pink for drums, lilac for synths. A synth's Drive makes the ink hotter.
+
 - **Knobs**: drag up or down (Shift for fine), wheel or arrow keys. Double-click adds a modulator; the red dot shows where it has the knob.
 - **Pads** play and select a part. **Step keys** switch steps or accents on and off, or become a 16-note keyboard for a synth.
 - **Record**: while playing, pads and keys are written to the nearest step.
