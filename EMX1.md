@@ -23,6 +23,16 @@ Nothing before Print changes your pattern. Striped cells were added, faded cells
   lead and pad go to the parts you choose; a pad chord sends its first note, since EMX parts play one note.
 - **Dice** — sound knobs by default; levels, pans, tune, movement and tempo start unticked.
 
+## Two views
+
+**Panel view** is for playing: knobs, part pads and 16 step keys, with the same controls as the hardware in the
+suite's own layout. **Grid view** shows all parts and the piano roll. Both edit the same pattern.
+
+- **Knobs**: drag up or down (Shift for fine), wheel or arrow keys. Double-click adds a modulator; the red dot shows where it has the knob.
+- **Pads** play and select a part. **Step keys** switch steps or accents on and off, or become a 16-note keyboard for a synth.
+- **Record**: while playing, pads and keys are written to the nearest step.
+- **Motion rec**: while playing, knob movement is kept per step and repeats each loop until you Print or clear it. The knob's stored value is not changed.
+
 ## Print
 
 *Print last loop* takes the last complete pass:

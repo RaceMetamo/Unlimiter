@@ -305,6 +305,8 @@ function createEngine(){
     setWave(w,data){waves.set(w,data);},setUser(i,data){if(data)user[i]=data;else delete user[i];},
     start(at){playing=true;idx=at||0;abs=at||0;nextAt=now;parts.forEach(v=>{v.q.length=0;});},
     stop(){playing=false;parts.forEach(v=>{v.q.length=0;if(v.v&&!v.drum)v.v.gate=Math.min(v.v.gate,v.v.t);});},
+    /** play one part now, by hand; note is ignored by drums */
+    hit(i,note){parts[i].q.unshift({at:now,acc:1,note,gate:Math.round(SR*0.25)});},
     process(L,R,onStep){for(let i=0;i<L.length;i+=CTRL)chunk(L,R,i,Math.min(CTRL,L.length-i),onStep);}
   };
 }

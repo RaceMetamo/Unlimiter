@@ -41,6 +41,22 @@
   input[type=range]::-webkit-slider-runnable-track{height:2px;background:#454b50} input[type=range]::-moz-range-track{height:2px;background:#454b50}
   input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;background:var(--accent);margin-top:-4.5px} input[type=range]::-moz-range-thumb{width:11px;height:11px;border:0;border-radius:50%;background:var(--accent)}
   input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px} .note{color:var(--dim);font-size:11.5px;padding:4px 0} .btns{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0}
+  body.front #grid,body.front #top .set .g{display:none} body:not(.front) #front{display:none}
+  #front{container-type:inline-size;background:linear-gradient(#23272b,#1b1e21);border:1px solid #3a4046;border-radius:10px;padding:14px;user-select:none}
+  .deck{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px} .mod{border:1px solid var(--line);border-top:2px solid var(--accent);border-radius:4px;padding:8px 10px;min-width:0;background:#191c1f}
+  .mod h3{margin:0 0 6px;font-size:11.5px;font-weight:600;color:var(--accent)} .mod .kn{display:flex;flex-wrap:wrap;gap:4px 6px;justify-content:space-around} .mod .sw{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+  .mod select{width:100%;margin-bottom:8px} .mod .sw button{padding:4px 7px;font-size:11px;flex:1 0 auto}
+  .knob{width:62px;text-align:center;cursor:ns-resize;touch-action:none;border-radius:6px;font-size:11px;color:var(--dim)} .knob svg{display:block;margin:0 auto 1px;width:46px;height:46px} .knob:focus-visible{outline:2px solid var(--accent)}
+  .knob b{display:block;font:11px var(--mono);color:var(--text)} .knob span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .knob.mod-on span{color:var(--hot)}
+  #lcd{grid-column:span 5;padding:0;display:flex;flex-direction:column;border-top-color:var(--fx)} #lcd canvas{width:100%;height:112px;aspect-ratio:auto} #lcdText{font:12.5px var(--mono);padding:7px 10px;color:#a9e6d8;display:flex;justify-content:space-between;gap:8px;min-height:32px}
+  .trans{display:grid;grid-template-columns:repeat(3,1fr);gap:6px} .trans button{padding:10px 4px} .rec.on{background:#d8483c;border-color:#d8483c;color:#fff}
+  #pads{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:6px;margin:12px 0} .pad{height:58px;padding:4px;border-radius:6px;font-size:11px;overflow:hidden;border-bottom:3px solid var(--accent);background:#2b3035;touch-action:manipulation}
+  .pad b{display:block;font-size:14px} .pad.on{background:var(--accent);color:#14181a} .pad.hit{box-shadow:0 0 14px var(--accent)} .pad.quiet{opacity:.4} .pad span{white-space:nowrap}
+  #keys{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:5px} .stepkey{height:56px;padding:0;border-radius:5px;background:#24282b;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:7px 0;touch-action:manipulation}
+  .stepkey i{width:60%;height:7px;border-radius:4px;background:#3a4046} .stepkey.on{background:#30363a;color:var(--text);border-color:var(--accent)} .stepkey.on i{background:var(--accent);box-shadow:0 0 8px var(--accent)} .stepkey.q{background:#2e3438} .stepkey.add{background:#24282b!important;border-style:dashed} .stepkey.add i{background:var(--accent)} .stepkey.cut i{background:#3a4046;box-shadow:none} .stepkey.cut{opacity:.5} .stepkey.off{opacity:.25;pointer-events:none} .stepkey.now{box-shadow:inset 0 0 0 2px #fff} .stepkey.sharp{background:#101214}
+  .modes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+  @container (max-width:860px){.deck>*{grid-column:span 6!important} #lcd{grid-column:1/-1!important} #pads{grid-template-columns:repeat(7,1fr)} #keys{grid-template-columns:repeat(8,1fr)}}
+  @container (max-width:480px){.deck>*{grid-column:1/-1!important}}
   @media(max-width:1000px){body{display:block;overflow:auto} #panel{width:auto;border:0} #stage{overflow:visible} #top{flex-wrap:wrap} #cv{width:100%} .scroll{max-width:calc(100vw - 32px)}}
 </style>
 <script src="unlimiter-ui.js"></script>
@@ -50,6 +66,7 @@
   <div id="bar">
     <h1>EMX-1 Workbench</h1>
     <button id="play">Play</button>
+    <button id="view">Grid view</button>
     <label>Card file <input type="file" id="file" accept=".emx,.EMX"></label>
     <button id="save" disabled>Save .emx</button><button id="wav">Save .wav</button><button id="undo">Undo</button>
     <button id="live" title="Everything that moves the pattern: Drive, points, Overtone, pattern movement">Modulation on</button>
@@ -66,10 +83,13 @@
       <button id="copy">Copy</button><button id="paste" disabled>Paste here</button><button id="clear">Clear to Init</button>
     </div>
   </div>
+  <div id="front"></div>
+  <div id="grid">
   <div class="tabs" id="barTabs"></div>
   <div class="scroll"><div id="drums"></div></div>
   <h2 id="rollTitle"></h2><div class="tabs" id="synthTabs"></div>
   <div class="scroll"><div id="piano"></div><div id="gates"></div></div>
+  </div>
 </div>
 <div id="panel">
   <details class="group" open><summary>Presets — modulation starters</summary><div class="body" id="g-rig"></div></details>
@@ -92,7 +112,7 @@
 "use strict";
 const E = window.UnlimiterEMX1, {HEAD,BLOCK,SIZE,NPAT,DRUM,SYNTH,FX,DRUM_PARTS,DRUM_WAVES,SYNTH_WAVES,OSC,OSC_EDIT,FILTERS,FXN,FX_EDIT,CHAINS,BEATS,BEAT_LEN,DESTS,MODTYPES,ACC,SR,
   str,isEmx,label,block,tempo,setTempo,word,setWord,gateSteps,bars,beat,rollN,lastStep,getStep,setStep,noteByte,gateByte,initPattern,clamp,PARAMS,MOVES,SCALES} = E;
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id), CV = $("cv");   // the picture moves between the two views
 const el = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; };
 const NOTES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"], noteName = n => NOTES[n % 12] + (Math.floor(n / 12) - 1);
 const say = t => { $("status").textContent = t; };
@@ -119,13 +139,20 @@ MOVES.forEach(m => P[m[0]] = m[4]);
 Object.assign(P, { "pts.max": 8, "pts.low": 36, "pts.span": 24 });
 const PTS = [["pts.max","Points — notes per bar",1,16],["pts.low","Points — lowest note",12,72],["pts.span","Points — range (semitones)",5,60]];
 let Q = P, modOn = true;
-const Drive = window.UnlimiterDrive ? UnlimiterDrive.create({ onChange: () => {}, getOutputCanvas: () => $("cv") }) : null;
+const Drive = window.UnlimiterDrive ? UnlimiterDrive.create({ onChange: () => {}, getOutputCanvas: () => CV }) : null;
 if(Drive){ PARAMS.forEach(q => Drive.registerTarget(q.key, q.label, q.min, q.max)); Drive.registerTarget("bpm", "Pattern — BPM", 20, 300);
   MOVES.forEach(m => Drive.registerTarget(m[0], m[1], m[2], m[3])); PTS.forEach(m => Drive.registerTarget(m[0], m[1], m[2], m[3])); }
 function syncP(){ const p = pat(); for(const q of PARAMS) P[q.key] = p[q.off]; P.bpm = tempo(p); }
-let lastRoll = -1e9;
+let lastRoll = -1e9, motionRec = false, hand = {};
+/* knob movement recorded by hand: one value per step, repeated every loop until it is printed or cleared */
+const position = () => head ? head.i + clamp((AC.currentTime - head.t) * head.bpm / 60 * head.spb, 0, .999) : 0;
+const slotOf = i => { const ls = lastStep(pat()), n = bars(pat()) * ls; i = ((i % n) + n) % n; return ((i / ls) | 0) * 16 + i % ls; };
+function handNow(k){ const h = hand[k]; if(!h) return undefined; if(!head) return h.v; const s = slotOf(Math.floor(position() + .5));
+  if(performance.now() - h.t < 250){ h.seq[s] = h.v; return h.v; } return h.seq[s] === undefined ? h.v : h.seq[s]; }
+const shown = k => modOn && hand[k] ? handNow(k) : P[k];
 function setKey(k, v){ // one way in for sliders, Dice and starters
   const q = byKey.get(k);
+  if(q && q.op && motionRec && playing){ const h = hand[k] || (hand[k] = { seq: [] }); h.v = clamp(Math.round(v), q.min, q.max); h.t = performance.now(); return; }
   if(q){ pat()[q.off] = clamp(Math.round(v), q.min, q.max); dirty = true; } else if(k === "bpm"){ setTempo(pat(), v); dirty = true; }
   P[k] = q ? pat()[q.off] : v; }
 
@@ -164,7 +191,7 @@ function resolve(dt){
     if(list.length || (OPT.freeze && frozen)){ if(OPT.synthTo >= 0) E.pointsToSynth(p, OPT.synthTo, list, { max: Math.round(Q["pts.max"]), low: Q["pts.low"], span: Q["pts.span"], root: OPT.root, scale: OPT.scale });
       if(OPT.drums) E.pointsToDrums(p, list, { max: Math.round(Q["pts.max"] * 2) }); }
     E.applyMoves(p, Q, OPT);
-    if(Q !== P) for(const q of PARAMS){ const d = Math.round(Q[q.key]) - P[q.key]; if(d) deltas.push(q.off, d); }
+    for(const q of PARAMS){ const h = handNow(q.key), d = Math.round(Q[q.key]) - P[q.key] + (h === undefined ? 0 : h - P[q.key]); if(h !== undefined) touched.add(q.key); if(d) deltas.push(q.off, d); }
     if(Drive) for(const k of Drive.modulatedKeys()) if(byKey.has(k) || (k === "bpm" && Math.abs(Q.bpm - P.bpm) > .01)) touched.add(k);
   }
   livePat = p; return list;
@@ -177,7 +204,7 @@ const env = new Float32Array(14);
 const WORKLET = `const E=${E.source};
 registerProcessor("emx1",class extends AudioWorkletProcessor{constructor(){super();this.e=E.createEngine();this.t0=null;this.port.onmessage=m=>{const d=m.data,e=this.e;
   for(const w of d.waves||[])e.setWave(w[0],w[1]);if(d.user)e.setUser(d.user[0],d.user[1]);if(d.p)e.setPattern(d.p,true);if(d.delta)e.setDelta(d.delta);if(d.bpm)e.setBpm(d.bpm);if(d.mute)e.setMute(d.mute);
-  if(d.start!==undefined)e.start(d.start);if(d.stop)e.stop();};}
+  if(d.start!==undefined)e.start(d.start);if(d.stop)e.stop();if(d.hit)e.hit(d.hit[0],d.hit[1]);};}
   process(i,o){const L=o[0][0],R=o[0][1]||new Float32Array(L.length),n0=this.e.now,t0=currentTime;this.e.process(L,R,s=>{s.t=t0+(s.at-n0)/sampleRate;this.port.postMessage(s);});return true;}});`;
 const silent = () => [...Array(14).keys()].filter(i => mutes.has(i) || (solos.size && !solos.has(i)));
 function send(force){ if(!node) return; const m = {}; let any = false;
@@ -194,7 +221,7 @@ function clockBpm(){ if(!follows()) return Q.bpm; const c = clockDrive().state.c
 let base0 = 0;
 function pageNode(){ const e = E.createEngine(), n = AC.createScriptProcessor(2048, 0, 2);
   n.port = { onmessage: null, postMessage(d){ for(const w of d.waves || []) e.setWave(w[0], w[1]); if(d.user) e.setUser(d.user[0], d.user[1]); if(d.p) e.setPattern(d.p, true); if(d.delta) e.setDelta(d.delta);
-    if(d.bpm) e.setBpm(d.bpm); if(d.mute) e.setMute(d.mute); if(d.start !== undefined) e.start(d.start); if(d.stop) e.stop(); } };
+    if(d.bpm) e.setBpm(d.bpm); if(d.mute) e.setMute(d.mute); if(d.start !== undefined) e.start(d.start); if(d.stop) e.stop(); if(d.hit) e.hit(d.hit[0], d.hit[1]); } };
   n.onaudioprocess = ev => { const o = ev.outputBuffer, n0 = e.now; e.process(o.getChannelData(0), o.getChannelData(1), s => { s.t = ev.playbackTime + (s.at - n0) / SR; n.port.onmessage({ data: s }); }); }; return n; }
 async function audio(){ if(node) return true;
   AC = AC || new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SR, latencyHint: "interactive" });
@@ -209,15 +236,15 @@ async function audio(){ if(node) return true;
 async function toggle(){ if(starting) return; if(playing){ stop(); return; } starting = true;
   try{ if(!await audio()) return; await AC.resume(); resolve(0); send(true); queue.length = 0; pass = []; lastLoop = null; head = null; playing = true; let at = 0;
     if(follows()){ const spb = 1 / BEAT_LEN[beat(livePat)], n = bars(livePat) * lastStep(livePat); at = Math.round(clockDrive().state.clock.beats * spb) ; base0 = 0; at = ((at % n) + n) % n; base0 = Math.round(clockDrive().state.clock.beats) - Math.round(at / spb); }
-    node.port.postMessage({ start: at }); $("play").textContent = "Stop"; $("play").classList.add("on");
+    node.port.postMessage({ start: at }); $("play").textContent = "Stop"; $("play").classList.add("on"); if(front) drawFront();
   }catch(e){ say("Audio could not start: " + e.message); } finally { starting = false; } }
-function stop(){ playing = false; if(node) node.port.postMessage({ stop: 1 }); queue.length = 0; head = null; $("play").textContent = "Play"; $("play").classList.remove("on"); paintHead(-1); }
+function stop(){ playing = false; if(node) node.port.postMessage({ stop: 1 }); queue.length = 0; head = null; $("play").textContent = "Play"; $("play").classList.remove("on"); paintHead(-1); if(front) drawFront(); }
 
 /* ============================ print ============================ */
 function printNow(){
   if(!lastLoop || lastLoop.slot !== slot){ say("Let the pattern play through once, then print."); return; }
   const r = E.printLoop(pat(), lastLoop.snaps, lastLoop.touched); if(!r){ say("The pattern length changed. Let it play through once more, then print."); return; }
-  edit(p => p.set(r.pattern), false); setLive(false); drawSlots(); draw();
+  edit(p => p.set(r.pattern), false); hand = {}; motionRec = false; setLive(false); drawSlots(); draw();
   const a = r.report, bits = ["Printed to " + label(slot) + ": steps, notes and " + (a.lanes.length ? a.lanes.length + " motion lane" + (a.lanes.length > 1 ? "s" : "") + " (" + a.used + " of 24 slots used)" : "settings") + "."];
   if(a.averaged.length) bits.push("Held at their average, because they cannot move on the EMX or the slots ran out: " + a.averaged.join(", ") + ".");
   if(a.dropped) bits.push(a.dropped + " switched-off motion lane" + (a.dropped > 1 ? "s were" : " was") + " removed."); bits.push("Modulation is now off so you hear the printed pattern. Undo takes it back."); say(bits.join(" ")); }
@@ -253,20 +280,92 @@ function draw(){
   const gr = $("gates"), row = el("div", "line"); gr.innerHTML = ""; row.append(el("label", "", outside.size ? "Gate (" + [...outside].map(noteName).join(" ") + " off screen)" : "Gate (steps)"));
   for(let i = 0; i < 16; i++){ const s = bar * 16 + i, o = gateByte(k, s), sel = el("select"); sel.style.cssText = "padding:0;min-width:0;width:100%"; sel.setAttribute("aria-label", "Gate, step " + (i + 1));
     for(let v = 0; v < 64; v++) sel.add(new Option((v + 1) / 4, v)); if(p[o] > 63) sel.add(new Option(Math.round(gateSteps(p[o])), p[o])); sel.value = p[o]; sel.disabled = p[noteByte(k, s)] > 127; sel.onchange = () => edit(q => { q[o] = +sel.value; }); row.append(sel); } gr.append(row);
-  drawPanel(); shownPat = null; paintHead(headSlot);
+  drawPanel(); drawFront(); shownPat = null; paintHead(headSlot);
 }
 let shownPat = null, headSlot = -1;
 function paintLive(){ // striped = added by modulation, faded = taken away
   if(shownPat && shownPat.every((v, i) => v === livePat[i])) return; shownPat = livePat;
-  for(const x of cells){ const on = x.k !== undefined ? getStep(livePat, x.k, x.s) : livePat[x.o] === x.n; x.c.classList.toggle("add", !!on && !x.on); x.c.classList.toggle("cut", !on && !!x.on); } }
+  for(const x of cells){ const on = x.f ? x.f(livePat) : x.k !== undefined ? getStep(livePat, x.k, x.s) : livePat[x.o] === x.n; x.c.classList.toggle("add", !!on && !x.on); x.c.classList.toggle("cut", !on && !!x.on); } }
 function paintHead(s){ headSlot = s; document.querySelectorAll(".now").forEach(e => e.classList.remove("now")); if(s >= 0) document.querySelectorAll('[data-s="' + s + '"]').forEach(e => e.classList.add("now"));
   document.querySelectorAll("[data-b]").forEach(e => e.style.outline = s >= 0 && +e.dataset.b === s >> 4 ? "2px solid var(--accent)" : ""); }
+
+/* ============================ front panel: the same pattern, played by hand ============================ */
+let front = true, fxTab = 0, keyMode = "steps", recOn = false, knobs = {}, lastTouch = "";
+try{ front = localStorage.getItem("unlimiter.emx1.view") !== "grid"; }catch(e){}
+function setView(v){ front = v; document.body.classList.toggle("front", v); $("view").textContent = v ? "Grid view" : "Panel view"; try{ localStorage.setItem("unlimiter.emx1.view", v ? "panel" : "grid"); }catch(e){}
+  if(!v) $("top").prepend(CV); $("d-sound").open = !v; draw(); }
+const ARC = (a, b) => { const p = t => { const r = (t * 270 - 225) * Math.PI / 180; return (24 + 20 * Math.cos(r)).toFixed(2) + " " + (24 + 20 * Math.sin(r)).toFixed(2); }; return "M" + p(a) + "A20 20 0 " + (Math.abs(b - a) * 270 > 180 ? 1 : 0) + (b >= a ? " 1 " : " 0 ") + p(b); };
+function knob(box, text, key, min, max, show, mid){
+  const k = el("div", "knob"), out = el("b"); k.tabIndex = 0; k.dataset.f = "k" + key; k.setAttribute("role", "slider"); k.setAttribute("aria-label", text); k.setAttribute("aria-valuemin", min); k.setAttribute("aria-valuemax", max);
+  k.title = text + ": drag up or down, wheel, or arrow keys. Double-click to modulate it.";
+  k.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="none" stroke="#3a4046" stroke-width="3" d="' + ARC(0, 1) + '"/><path class="v" fill="none" stroke="var(--accent)" stroke-width="3"/><circle cx="24" cy="24" r="14" fill="#2f353a" stroke="#4a5157"/><line class="p" x1="24" y1="13" x2="24" y2="20" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><circle class="q" r="2.6" fill="var(--hot)"/></svg>';
+  k.append(el("span", "", text), out); const [arc, ptr, dot] = [".v", ".p", ".q"].map(s => k.querySelector(s)), norm = v => clamp((v - min) / (max - min), 0, 1);
+  let was = null, live = null; const paint = () => { const v = Math.round(shown(key)), on = modOn && Drive && Drive.isModulated(key), q = on ? Q[key] : null; if(v === was && q === live) return; was = v; live = q;
+    const a = norm(v); arc.setAttribute("d", mid ? ARC(.5, Math.abs(a - .5) < .002 ? .502 : a) : ARC(0, Math.max(.002, a))); ptr.setAttribute("transform", "rotate(" + (a * 270 - 135) + " 24 24)"); out.textContent = show ? show(v) : v; k.setAttribute("aria-valuenow", v); k.setAttribute("aria-valuetext", out.textContent);
+    k.classList.toggle("mod-on", !!on); dot.style.display = on ? "" : "none"; if(on){ const r = (norm(q) * 270 - 225) * Math.PI / 180; dot.setAttribute("cx", 24 + 20 * Math.cos(r)); dot.setAttribute("cy", 24 + 20 * Math.sin(r)); } };
+  const go = v => { setKey(key, clamp(v, min, max)); lastTouch = text + " " + (show ? show(Math.round(shown(key))) : Math.round(shown(key))); if(rows[key]) rows[key].refresh(); };
+  k.onpointerdown = e => { if(e.button) return; k.setPointerCapture(e.pointerId); k.focus(); if(byKey.has(key) || key === "bpm") remember(); let y = e.clientY, v = shown(key); k.onpointermove = m => { v = clamp(v + (y - m.clientY) * (max - min) / (m.shiftKey ? 900 : 180), min, max); y = m.clientY; go(v); }; };
+  k.onpointerup = k.onpointercancel = () => { k.onpointermove = null; };
+  k.addEventListener("wheel", e => { e.preventDefault(); remember(); go(shown(key) - Math.sign(e.deltaY) * (max - min > 60 ? 2 : 1)); }, { passive: false });
+  k.onkeydown = e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key]; if(!d) return; e.preventDefault(); remember(); go(shown(key) + d); };
+  k.ondblclick = () => { if(Drive) addRoute(key); }; box.append(k); knobs[key] = paint; paint(); }
+async function strike(i, note){ try{ if(!await audio()) return; await AC.resume(); if(!playing){ resolve(0); send(true); } node.port.postMessage({ hit: [i, note] }); env[i] = 1;
+  if(recOn && playing && head){ const s = slotOf(Math.round(position())); edit(p => { if(i < 9) setStep(p, i, s, 1); else { p[noteByte(i - 9, s)] = note; p[gateByte(i - 9, s)] = 2; } }); } }catch(e){ say("Audio could not start: " + e.message); } }
+const homeNote = k => { const p = pat(); for(let i = 0; i < 128; i++) if(p[noteByte(k, i)] < 128) return p[noteByte(k, i)]; return 60; };
+function drawFront(){
+  if(!front) return; const box = $("front"), p = pat(), focus = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.f : null, synth = isSynth(), k = synthIx(), o = synth ? SYNTH(k) : DRUM(part), n = pre(part); box.innerHTML = ""; knobs = {};
+  const deck = el("div", "deck"), sec = synth ? "sec-synth" : "sec-drum";
+  const mod = (title, span, cls) => { const m = el("div", "mod " + (cls || sec)); m.style.gridColumn = "span " + span; if(title) m.append(el("h3", "", title)); deck.append(m); return m; }, kn = m => { const d = el("div", "kn"); m.append(d); return d; };
+  const sws = m => { const d = el("div", "sw"); m.append(d); return d; }, btn = (d, id, text, on, fn, cls) => { const b = el("button", (cls || "") + (on ? " on" : ""), text); b.dataset.f = id; b.setAttribute("aria-pressed", !!on); b.onclick = fn; d.append(b); return b; };
+  const sel = (m, name, list, v, fn) => { const s = el("select"); options(s, list, v); s.setAttribute("aria-label", name); s.dataset.f = "s" + name; s.onchange = () => edit(q => fn(q, +s.value)); m.append(s); };
+  const bits = (off, mask, shift) => v => edit(q => { q[off] = (q[off] & ~mask) | (v << shift); }), sw = o + (synth ? 14 : 5), mo = o + (synth ? 16 : 6), bit = 1 << part;
+  const flag = (d, text, off, mask) => btn(d, "f" + text, text, p[off] & mask, () => edit(q => { q[off] ^= mask; })), wflag = (d, text, at) => btn(d, "w" + text, text, word(p, at) & bit, () => edit(q => setWord(q, at, word(q, at) ^ bit)));
+  // display, transport, pattern
+  const lcd = mod("", 5, "sec-fx"); lcd.id = "lcd"; const tx = el("div"); tx.id = "lcdText"; tx.append(el("span"), el("span")); lcd.append(CV, tx);
+  const tr = mod("Transport", 4, "sec-fx"), tg = el("div", "trans"); tr.append(tg);
+  btn(tg, "play", playing ? "Stop" : "Play", playing, () => toggle().then(drawFront)); btn(tg, "rec", "Record", recOn, () => { recOn = !recOn; drawFront(); say(recOn ? "Record is on: while the pattern plays, pads and keys are written to the nearest step." : ""); }, "rec");
+  btn(tg, "mrec", "Motion rec", motionRec, () => { motionRec = !motionRec; if(motionRec) setLive(true); drawFront(); say(motionRec ? "Motion record is on: turn knobs while the pattern plays and the movement repeats each loop. Print last loop writes it as motion sequences." : ""); }, "rec");
+  btn(tg, "prev", "Pattern −", false, () => goSlot(slot - 1)); btn(tg, "next", "Pattern +", false, () => goSlot(slot + 1)); btn(tg, "print", "Print", false, printNow);
+  const pt = mod("Pattern", 3, "sec-fx"), pk = kn(pt); knob(pk, "Tempo", "bpm", 20, 300); knob(pk, "Swing", "swing", 0, 25, v => 50 + v + "%"); knob(pk, "Accent", synth ? "acc.s" : "acc.d", 0, 127);
+  // the selected part
+  const os = mod(partName(part) + " oscillator", 4);
+  if(synth){ const t = p[o + 2] & 15; sel(os, "Oscillator type", OSC, t, (q, v) => q[o + 2] = v); if(t >= 13) sel(os, "PCM wave", SYNTH_WAVES, p[o], (q, v) => q[o] = v); const d = kn(os); knob(d, OSC_EDIT[t][0], n + "e1", 0, 127); knob(d, OSC_EDIT[t][1], n + "e2", 0, 127); knob(d, "Glide", n + "glide", 0, 127); knob(d, "Tune", n + "tune", 0, 101, v => (v > 50 ? "+" : "") + (v - 50), 1);
+    const fl = mod("Filter", 4), fk = kn(fl); knob(fk, "Cutoff", n + "cut", 0, 127); knob(fk, "Resonance", n + "res", 0, 127); knob(fk, "EG int", n + "egi", 0, 127, signed, 1); knob(fk, "Drive", n + "drv", 0, 127); const fs = sws(fl); FILTERS.forEach((t, i) => btn(fs, "ft" + i, t, (p[o + 6] & 3) === i, () => edit(q => { q[o + 6] = i; })));
+  } else { sel(os, "Drum wave", DRUM_WAVES, p[o], (q, v) => q[o] = v); knob(kn(os), "Pitch", n + "pit", 0, 127, signed, 1); }
+  const am = mod("Amp", 4), ak = kn(am); knob(ak, "Level", n + "lvl", 0, 127); knob(ak, "Pan", n + "pan", 0, 127, signed, 1); knob(ak, "EG time", n + "eg", 0, 127); const as = sws(am); flag(as, "Amp EG", sw, 16); flag(as, "Roll", sw, 8); wflag(as, "Accent", 22); wflag(as, "Swing", 18);
+  const md = mod("Modulation", synth ? 6 : 4), mk = kn(md); knob(mk, "Speed", n + "mspd", 0, 127); knob(mk, "Depth", n + "mdep", 0, 127, signed, 1);
+  const m1 = sws(md); MODTYPES.forEach((t, i) => btn(m1, "mt" + i, t, ((p[mo] >> 4) & 7) === i, () => bits(mo, 0x70, 4)(i))); flag(m1, "BPM sync", mo, 128); const m2 = sws(md); (synth ? [0,1,2,3,4,5] : [0,4,5]).forEach(i => btn(m2, "md" + i, DESTS[i], (p[mo] & 7) === i, () => bits(mo, 7, 0)(i)));
+  const fx = mod("Effects", synth ? 6 : 12, "sec-fx"), f1 = sws(fx); f1.style.margin = "0 0 8px"; [0, 1, 2].forEach(i => btn(f1, "fx" + i, "Edit FX" + (i + 1), fxTab === i, () => { fxTab = i; drawFront(); }));
+  const at = FX(fxTab), ft = p[at] & 15; sel(fx, "Effect type", FXN, ft, (q, v) => q[at] = v); const fk2 = kn(fx); knob(fk2, FX_EDIT[ft][0], "fx" + (fxTab + 1) + ".e1", 0, 127); knob(fk2, FX_EDIT[ft][1], "fx" + (fxTab + 1) + ".e2", 0, 127);
+  const f2 = sws(fx); flag(f2, "Send part", sw, 4); [0, 1, 2].forEach(i => btn(f2, "to" + i, "to FX" + (i + 1), Math.min(2, p[sw] & 3) === i, () => bits(sw, 3, 0)(i))); const f3 = sws(fx); CHAINS.forEach((t, i) => btn(f3, "ch" + i, t, (p[12] & 3) === i, () => edit(q => { q[12] = i; })));
+  box.append(deck);
+  // pads
+  const pads = el("div"); pads.id = "pads"; const quiet = silent();
+  for(let i = 0; i < 14; i++){ const b = el("button", "pad " + (i < 9 ? "sec-drum" : "sec-synth") + (i === part ? " on" : "") + (quiet.includes(i) ? " quiet" : "")); b.dataset.f = "p" + i; b.dataset.pad = i; b.append(el("b", "", i < 9 ? DRUM_PARTS[i] : "S" + (i - 8)), el("span", "", i < 9 ? DRUM_WAVES[p[DRUM(i)]] : OSC[p[SYNTH(i - 9) + 2] & 15])); b.title = "Play and select " + partName(i);
+    const fire = () => { const note = i < 9 ? 60 : homeNote(i - 9); if(part !== i){ part = i; followNotes(); draw(); } strike(i, note); }; b.onpointerdown = e => { if(!e.button) fire(); }; b.onclick = e => { if(e.detail === 0) fire(); }; pads.append(b); }
+  box.append(pads);
+  // step keys
+  const ms = el("div", "modes " + sec); [["steps", "Steps"], ["accent", "Accents"], ["keys", "Keyboard"]].forEach(([m, t]) => { if(m === "keys" && !synth) return; btn(ms, "m" + m, t, mode() === m, () => { keyMode = m; drawFront(); shownPat = null; paintHead(headSlot); }); });
+  btn(ms, "mute", "Mute", mutes.has(part), () => { mutes.has(part) ? mutes.delete(part) : mutes.add(part); draw(); }); btn(ms, "solo", "Solo", solos.has(part), () => { solos.has(part) ? solos.delete(part) : solos.add(part); draw(); });
+  if(mode() === "keys"){ btn(ms, "o-", "Octave −", false, () => { octave = clamp(octave - 1, 0, 8); draw(); }); btn(ms, "o+", "Octave +", false, () => { octave = clamp(octave + 1, 0, 8); draw(); }); }
+  else for(let b = 0; b < bars(p); b++){ const t = btn(ms, "b" + b, "Bar " + (b + 1), b === bar, () => { bar = b; draw(); }); t.dataset.b = b; }
+  const keys = el("div", sec); keys.id = "keys"; const A = ACC[synth ? 1 : 0];
+  for(let i = 0; i < 16; i++){ const b = el("button"), s = bar * 16 + i; b.dataset.f = "n" + i;
+    if(mode() === "keys"){ const note = Math.min(127, 12 * (octave + 1) + i), sharp = NOTES[note % 12].length > 1; b.className = "stepkey" + (sharp ? " sharp" : " q"); b.append(el("i"), el("span", "", noteName(note))); b.onpointerdown = e => { if(!e.button) strike(part, note); }; b.onclick = e => { if(e.detail === 0) strike(part, note); }; keys.append(b); continue; }
+    const acc = mode() === "accent", get = acc ? q => (q[A + 2 + (s >> 3)] >> (s & 7)) & 1 : synth ? q => q[noteByte(k, s)] < 128 : q => getStep(q, part, s), on = !!get(p);
+    b.className = "stepkey" + (i % 4 ? "" : " q") + (on ? " on" : "") + (i >= lastStep(p) ? " off" : ""); b.dataset.s = s; b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", "Step " + (i + 1)); b.append(el("i"), el("span", "", synth && !acc && on ? noteName(p[noteByte(k, s)]) : i + 1));
+    b.onclick = () => edit(q => { if(acc) q[A + 2 + (s >> 3)] ^= 1 << (s & 7); else if(synth) q[noteByte(k, s)] ^= 128; else setStep(q, part, s, !getStep(q, part, s)); }); cells.push({ c: b, f: get, s, on }); keys.append(b); }
+  box.append(ms, keys); if(focus){ const f = [...box.querySelectorAll("[data-f]")].find(e => e.dataset.f === focus); if(f) f.focus({ preventScroll: true }); } }
+const mode = () => keyMode === "keys" && !isSynth() ? "steps" : keyMode;
+function goSlot(i){ slot = (i + NPAT) % NPAT; bar = 0; pass = []; lastLoop = null; hand = {}; $("slot").value = slot; followNotes(); draw(); }
+function paintFront(){ if(!front) return; for(const k in knobs) knobs[k](); const t = $("lcdText"); if(!t) return; const p = pat(), a = label(slot) + "  " + str(p, 0, 8).trimEnd() + "  " + (Q.bpm || tempo(p)).toFixed(1), b = lastTouch || partName(part); if(t.firstChild.textContent !== a) t.firstChild.textContent = a; if(t.lastChild.textContent !== b) t.lastChild.textContent = b;
+  document.querySelectorAll("[data-pad]").forEach(e => e.classList.toggle("hit", env[e.dataset.pad] > .35)); }
 
 /* ============================ panel ============================ */
 let rows = {};
 function slider(box, text, key, min, max, show){
   const row = el("div", "row"), l = el("label", "", text), t = el("div", "track"), r = el("input"), tick = el("i", "tick"), out = el("span", "val"), m = el("button", "m", "~");
-  r.type = "range"; r.min = min; r.max = max; r.setAttribute("aria-label", text); const fmt = () => { out.textContent = show ? show(Math.round(P[key])) : Math.round(P[key]); };
+  r.type = "range"; r.min = min; r.max = max; r.setAttribute("aria-label", text); const fmt = () => { const v = Math.round(shown(key)); out.textContent = show ? show(v) : v; };
   const refresh = () => { r.value = P[key]; fmt(); }; r.onpointerdown = r.onkeydown = () => { if(byKey.has(key)) remember(); };
   r.oninput = () => { setKey(key, +r.value); fmt(); }; m.title = "Modulate " + text; m.onclick = () => addRoute(key); t.append(r, tick); row.append(l, t, out); if(Drive) row.append(m); box.append(row);
   rows[key] = { row, r, tick, min, max, refresh }; refresh(); }
@@ -328,14 +427,14 @@ const sy = () => "s" + (isSynth() ? synthIx() + 1 : 1) + ".";
 function buildRig(){ const box = $("g-rig"); if(!Drive){ box.append(el("div", "note", "unlimiter-drive.js was not found next to this file, so there are no modulators.")); return; }
   const names = Object.keys(STARTERS), s = chooser(box, "Starter", names, 0, () => {}); s.id = "starter"; const b = el("div", "btns"), mk = (t, fn) => { const x = el("button", "", t); x.onclick = fn; b.append(x); return x; };
   mk("Add starter", () => { const n = names[+s.value]; STARTERS[n](); say(n + " added. Its routes are under Drive; the ~ button beside any slider adds another."); }).id = "addStarter";
-  mk("Clear modulation", () => { Drive.state.matrix.length = 0; Drive.rebuildMatrix(); MOVES.forEach(m => P[m[0]] = m[4]); OPT.synthTo = -1; OPT.drums = OPT.ot = false; syncUI(); say("Routes, movement and point inputs cleared. The pattern itself is unchanged."); });
+  mk("Clear modulation", () => { Drive.state.matrix.length = 0; Drive.rebuildMatrix(); MOVES.forEach(m => P[m[0]] = m[4]); OPT.synthTo = -1; OPT.drums = OPT.ot = false; hand = {}; syncUI(); say("Routes, movement and point inputs cleared. The pattern itself is unchanged."); });
   mk("Save rig", () => download(JSON.stringify({ tool: "emx1", opt: OPT, moves: Object.fromEntries([...MOVES, ...PTS].map(m => [m[0], P[m[0]]])), _drive: Drive.serialize() }, null, 1), "emx1-rig.json"));
   const f = el("input"); f.type = "file"; f.accept = ".json"; f.hidden = true; f.onchange = async () => { try{ const j = JSON.parse(await f.files[0].text()); if(j.tool !== "emx1") throw 0; for(const k in j.moves) if(k in P) P[k] = +j.moves[k] || 0; const map = Object.assign({}, OPT.map, j.opt.map); Object.assign(OPT, j.opt, { map, freeze: false }); Drive.load(j._drive); setLive(true); syncUI(); say("Rig loaded."); }catch(e){ say("That is not a rig saved by this tool."); } f.value = ""; };
   mk("Load rig", () => f.click()); box.append(b, f, el("div", "note", "Starters act on the selected synth. When you like what you hear, Print last loop writes it into the pattern for the card.")); }
 function syncUI(){ $("ptsTo").value = OPT.synthTo + 1; $("ptsDrums").checked = OPT.drums; $("otOn").checked = OPT.ot; $("scale").value = Object.keys(SCALES).indexOf(OPT.scale); $("root").value = OPT.root; Object.keys(OPT.map).forEach(k => $("ot-" + k).value = OPT.map[k] + 1); for(const k in rows) rows[k].refresh(); draw(); }
 
 /* ============================ the picture ============================ */
-const g = $("cv").getContext("2d"), HUE = [265, 285, 305, 230, 205];
+const g = CV.getContext("2d"), HUE = [265, 285, 305, 230, 205];
 function picture(list){ const W = 1280, H = 720, p = livePat, ls = lastStep(p), n = bars(p) * ls, X = 40, w = W - 80, split = 420; g.fillStyle = "#0b0d0e"; g.fillRect(0, 0, W, H);
   const xOf = s => X + ((s >> 4) * ls + (s & 15)) / n * w, cw = w / n;
   for(let i = 0; i <= n; i++){ g.fillStyle = i % ls === 0 ? "#30363a" : i % 4 === 0 ? "#1b1f22" : "#121517"; g.fillRect(X + i * cw, 30, 1, H - 60); }
@@ -358,7 +457,7 @@ let notesOut = null;
 function getNotes(){ const p = livePat, ls = lastStep(p), n = bars(p) * ls, out = []; for(let i = 0; i < n; i++){ const s = ((i / ls) | 0) * 16 + i % ls, hot = head && head.i === i ? 3 : 1; for(let k = 0; k < 5; k++){ const v = p[noteByte(k, s)]; if(v < 128) out.push([(i + .5) / n, .55 * (1 - v / 127), hot, HUE[k]]); } for(let k = 0; k < 9; k++) if(getStep(p, k, s)) out.push([(i + .5) / n, .6 + k * .045, hot, 25]); }
   notesOut = UnlimiterPorts.ensurePoints(notesOut, Math.max(1, out.length), "uv"); notesOut.count = out.length; notesOut.aspect = 16 / 9;
   out.forEach(([x, y, z, h], i) => { notesOut.positions.set([x, y, 0], i * 3); notesOut.colors.set(h === 25 ? [.91, .58, .35] : [.62, .55, 1], i * 3); notesOut.sizes[i] = z; notesOut.presence[i] = 1; }); UnlimiterPorts.bump(notesOut); return notesOut; }
-if(window.UnlimiterPorts) UnlimiterPorts.publish({ tool: "emx1", label: "EMX-1 Workbench", outputs: { out: { type: "image", label: "image", get: () => $("cv") }, notes: { type: "points", label: "notes", get: getNotes } }, inputs: { points: { type: "points", label: "points", set: f => { rackPts = f && (f.count | 0) > 0 ? f : null; } } } });
+if(window.UnlimiterPorts) UnlimiterPorts.publish({ tool: "emx1", label: "EMX-1 Workbench", outputs: { out: { type: "image", label: "image", get: () => CV }, notes: { type: "points", label: "notes", get: getNotes } }, inputs: { points: { type: "points", label: "points", set: f => { rackPts = f && (f.count | 0) > 0 ? f : null; } } } });
 if(window.UnlimiterLink) UnlimiterLink.listen(() => sources(), null);
 
 /* ============================ files ============================ */
@@ -368,7 +467,7 @@ function wav(L, R){ const n = L.length, b = new DataView(new ArrayBuffer(44 + n 
 function loadImage(data, name, sure){
   if(!isEmx(data)){ say(name + " is not an EMX-1 card file (" + data.length + " bytes, expected " + SIZE + "). Nothing changed."); return; }
   if(dirty && !sure){ say("Loading " + name + " replaces your unsaved edits. "); const go = el("button", "", "Load anyway"); go.onclick = () => loadImage(data, name, true); $("status").append(go); return; }
-  image = data; loaded = true; fileName = name; slot = 0; bar = 0; dirty = false; undoStack.length = 0; lastLoop = null; pass = []; followNotes(); $("save").disabled = false; say(name + " loaded. Saving keeps songs and everything you do not edit."); drawSlots(); draw(); }
+  image = data; loaded = true; fileName = name; slot = 0; bar = 0; dirty = false; hand = {}; undoStack.length = 0; lastLoop = null; pass = []; followNotes(); $("save").disabled = false; say(name + " loaded. Saving keeps songs and everything you do not edit."); drawSlots(); draw(); }
 async function openFile(f){ if(!f) return; say("Reading " + f.name + "…"); try{ loadImage(new Uint8Array(await f.arrayBuffer()), f.name); }catch(e){ say("Could not load " + f.name + ": " + e.message); } }
 $("file").onchange = e => { const f = e.target.files[0]; openFile(f).then(() => { e.target.value = ""; }); };
 addEventListener("dragover", e => e.preventDefault()); addEventListener("drop", e => { e.preventDefault(); openFile(e.dataTransfer.files[0]); });
@@ -380,8 +479,8 @@ $("wav").onclick = () => { let p = pat().slice(), what = "the pattern"; if(movin
 
 /* ============================ buttons ============================ */
 $("undo").onclick = () => { const u = undoStack.pop(); if(!u) return; slot = u.slot; block(image, slot).set(u.data); drawSlots(); draw(); };
-$("play").onclick = toggle; $("live").onclick = () => setLive(!modOn); $("print").onclick = printNow;
-$("slot").onchange = e => { slot = +e.target.value; bar = 0; pass = []; lastLoop = null; followNotes(); draw(); };
+$("play").onclick = toggle; $("live").onclick = () => setLive(!modOn); $("view").onclick = () => setView(!front); $("print").onclick = printNow;
+$("slot").onchange = e => { slot = +e.target.value; bar = 0; pass = []; lastLoop = null; hand = {}; followNotes(); draw(); };
 $("name").oninput = e => { edit(p => { const n = e.target.value.replace(/[^\x20-\x7e]/g, "").padEnd(8).slice(0, 8); for(let i = 0; i < 8; i++) p[i] = n.charCodeAt(i); }, false); drawSlots(); };
 $("bpm").onchange = e => edit(p => setTempo(p, +e.target.value || 120)); $("bars").onchange = e => edit(p => p[11] = (p[11] & ~7) | +e.target.value); $("beat").onchange = e => edit(p => p[11] = (p[11] & ~0x30) | (+e.target.value << 4));
 $("roll").onchange = e => edit(p => p[11] = (p[11] & ~0xc0) | (+e.target.value << 6)); $("last").onchange = e => edit(p => p[13] = +e.target.value);
@@ -395,9 +494,9 @@ function frame(now){
   while(AC && queue.length && queue[0].t <= AC.currentTime){ head = queue.shift(); head.fired.forEach((f, i) => { if(f) env[i] = 1; }); paintHead(head.slot); }
   for(let i = 0; i < 14; i++) env[i] *= Math.exp(-dt * 7);
   if(playing && head && Drive && !hostDrive && $("clock").value === "pattern"){ const c = Drive.state.clock; if(!Drive.state.midi.clockOk){ c.bpm = head.bpm; c.beats = beatsNow(); } }
-  const list = resolve(dt); if(playing) send(); paintLive(); picture(list); if(now - slow > 80){ slow = now; paintRows(); } if(Drive) Drive.pushFrame($("cv")); requestAnimationFrame(frame); }
+  const list = resolve(dt); if(playing) send(); paintLive(); picture(list); if(now - slow > 80){ slow = now; paintRows(); } paintFront(); if(Drive) Drive.pushFrame(CV); requestAnimationFrame(frame); }
 window.EMX1 = { P, Q: () => Q, OPT, engine: E, livePattern: () => livePat, pattern: pat, lastLoop: () => lastLoop, head: () => head, printNow, points: PS };
-buildRig(); buildSources(); setInterval(sources, 1000); setLive(true); drawSlots(); followNotes(); draw(); requestAnimationFrame(frame);
+buildRig(); buildSources(); setView(front); setInterval(sources, 1000); setLive(true); drawSlots(); followNotes(); draw(); requestAnimationFrame(frame);
 </script>
 </body>
 </html>
