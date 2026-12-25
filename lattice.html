@@ -1810,6 +1810,7 @@ function frame(now){
   render(src);
   if(ticked) publishPoints();
   if(Drive) Drive.pushFrame(cv);
+  if(window.UnlimiterLink && UnlimiterLink.sendImage) UnlimiterLink.sendImage("lattice", cv);   // only while a tab asks for pictures
 
   fpsEma = fpsEma * 0.92 + (1 / dt) * 0.08;
   if(now - statusAt > 400){

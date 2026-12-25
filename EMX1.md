@@ -1,4 +1,4 @@
-# EMX-1 Workbench — Electribe patterns driven by the suite (`emx1.html`, `unlimiter-emx1.js`)
+# Algorhyth-EM-X — EMX-1 patterns driven by the suite (`emx1.html`, `unlimiter-emx1.js`)
 
 Writes patterns and sounds for the Korg Electribe EMX-1 and saves them as the `.emx` file its SD card
 uses. Everything in the suite that moves can move the pattern; **Print** turns what you heard into
@@ -14,7 +14,8 @@ data the EMX plays by itself.
 Nothing before Print changes your pattern. Striped cells were added, faded cells were taken away.
 **Modulation on/off** switches every layer at once.
 
-- **Drive** — 170 targets: every continuous knob of all 14 parts, FX edits, accent levels, swing, BPM,
+- **Drive** — 173 targets: every continuous knob of all 14 parts, FX edits, accent levels, swing, BPM,
+  the visualizer's zoom, crop and ink,
   and per part *density*, *rotate*, and for synths *transpose* and *gate length*. The **~** beside a slider adds a route.
   The red tick on a slider shows where the modulator has it.
 - **Points** — from a Rack cable or a Lattice tab. *Points play* a synth: x is the step, height the pitch,
@@ -36,6 +37,15 @@ Korg's. In the ink tank, one drop per part jumps with its hits: pink for drums, 
 - **Record**: while playing, pads and keys are written to the nearest step.
 - **Motion rec**: while playing, knob movement is kept per step and repeats each loop until you Print or clear it. The knob's stored value is not changed.
 
+## Visualizer
+
+The window at the top of the panel shows a live picture under the ink: Lattice or Overtone open in another tab
+(no cable needed), or any tool's image patched into **visualizer** in the Rack. *Whatever is sending* takes the Rack
+cable first, then Lattice. *Incoming points* draws the points instead. When a picture stops, the ink tank returns.
+
+*Fit* fills, fits or mirrors the picture. *Also behind the pattern display* puts it on the canvas that the output
+window and the Rack use. Zoom, crop and ink amount are Drive targets. Keep the sending tab visible: browsers pause hidden tabs.
+
 ## Print
 
 *Print last loop* takes the last complete pass:
@@ -56,8 +66,9 @@ bar. *Drive clock*: the pattern follows tap tempo, MIDI clock or, inside the Rac
 ## Suite hooks
 
 - **Drive sources**: `emx.d1`…`emx.s5` (hit envelopes), `emx.energy`, `emx.pos`, also registered in the Rack
-- **Ports**: `out` image, `notes` points (uv, size 3 while sounding) out; `points` in
-- **Link**: `unlimiter-link.js` gained `sendNotes` / `listenNotes`; Overtone sends one message per step, only while a tab listens
+- **Ports**: `out` image, `notes` points (uv, size 3 while sounding) out; `points`, `image` (visualizer) in
+- **Link**: `unlimiter-link.js` gained `sendNotes` / `listenNotes`; Overtone sends one message per step, only while a tab listens.
+  `sendImage` / `wantImages` / `latestImage` carry a 512-pixel picture 20 times a second, only while a tab asks. One line adds another tool
 
 ## Motion numbers
 

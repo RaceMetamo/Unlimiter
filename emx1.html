@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EMX-1 Workbench — Electribe patterns driven by the Unlimiter</title>
+<title>Algorhyth-EM-X — EMX-1 patterns driven by the Unlimiter</title>
 <style>
   :root{--stage:#16181a;--panel:#1e2124;--panel-2:#24282b;--line:#2e3338;--text:#e8e6e1;--dim:#8d9490;--accent:#7fd1c0;--hot:#e0714f;
     --drum:#e8935a;--synth:#9d8cff;--fx:#5fc4e8;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;--sans:"Inter",-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
@@ -63,6 +63,7 @@
   #front .screw{position:absolute;width:13px;height:13px;border-radius:50%;background:linear-gradient(var(--a,35deg),transparent 44%,#3d2a1c 44% 56%,transparent 56%),radial-gradient(circle at 35% 30%,#f2dcae,#a88148 70%);box-shadow:0 1px 1px #fff8,inset 0 -1px 1px #0006}
   #crown{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;margin:0 8px 14px;align-items:stretch} #plate{display:flex;flex-direction:column;justify-content:center;font-weight:800;font-size:21px;letter-spacing:.05em;line-height:1.1;text-shadow:0 1px 0 #eaffea} #plate small{font-weight:500;font-size:11.5px;letter-spacing:0}
   #tank{position:relative;height:84px;border-radius:42px;overflow:hidden;background:#150b19;box-shadow:inset 0 5px 12px #000,0 0 0 4px #c9a56a,0 0 0 5px #6f5228,0 2px 3px 5px #fff7} #tank canvas{width:100%;height:100%;display:block}
+  #tank{transition:height .25s} #tank.feed{height:230px;border-radius:26px} #tank canvas{position:absolute;inset:0} #front #tank select{position:absolute;right:26px;bottom:8px;z-index:2;width:auto;max-width:60%;margin:0;padding:3px 6px;font-size:11px;background-color:#2b1730d9;box-shadow:none;opacity:.8} #front #tank select:hover,#front #tank select:focus{opacity:1}
   #tank::after{content:"";position:absolute;inset:5px 26px auto;height:20px;border-radius:20px;background:linear-gradient(#ffffff59,#fff0);pointer-events:none}
   #tiles{height:26px;margin:0 -20px 14px;border-block:2px solid #c9a56a;box-shadow:0 1px 0 #fff8,0 -1px 0 #0003;background:#f3ead6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='22'%3E%3Cpath d='M11 1 21 11 11 21 1 11Z' fill='%23d9487d'/%3E%3Ccircle cx='11' cy='11' r='4.4' fill='%23f7d774'/%3E%3Ccircle cx='33' cy='11' r='9.5' fill='%232f7f6d'/%3E%3Cpath d='M33 1.5Q34 10 42.5 11 34 12 33 20.5 32 12 23.5 11 32 10 33 1.5Z' fill='%23f3ead6'/%3E%3Ccircle cx='33' cy='11' r='2' fill='%23d9487d'/%3E%3C/svg%3E") 0 0/44px 22px}
   #front .mod{border:0!important;border-radius:9px;padding:9px 11px 11px;background:linear-gradient(#0f3a2c1f,#0f3a2c0d);box-shadow:inset 0 2px 3px #1f473966,inset 0 -1px 0 #f2fff2aa}
@@ -92,7 +93,7 @@
 <body>
 <div id="stage">
   <div id="bar">
-    <h1>EMX-1 Workbench</h1>
+    <h1>Algorhyth-EM-X</h1>
     <button id="play">Play</button>
     <button id="view">Grid view</button>
     <label>Card file <input type="file" id="file" accept=".emx,.EMX"></label>
@@ -125,6 +126,7 @@
 <div id="panel">
   <details class="group" open><summary>Presets — modulation starters</summary><div class="body" id="g-rig"></div></details>
   <details class="group" open><summary>Source — points and Overtone</summary><div class="body" id="g-src"></div></details>
+  <details class="group" open><summary>Visualizer</summary><div class="body" id="g-viz"></div></details>
   <details class="group" id="d-sound" open><summary id="soundTitle">Sound</summary><div class="body" id="g-sound"></div></details>
   <details class="group" id="d-move" open><summary id="moveTitle">Pattern movement</summary><div class="body" id="g-move"></div></details>
   <details class="group sec-fx"><summary>Effects</summary><div class="body" id="g-fx"></div></details>
@@ -167,8 +169,9 @@ function edit(fn, redraw = true){ remember(); fn(pat()); dirty = true; if(redraw
 let hostDrive = null; try{ if(window.parent !== window && window.parent.__rackDrive) hostDrive = window.parent.__rackDrive; }catch(e){}
 const P = {}, byKey = new Map(PARAMS.map(q => [q.key, q])), moveKey = new Map(MOVES.map(m => [m[0], m]));
 MOVES.forEach(m => P[m[0]] = m[4]);
-Object.assign(P, { "pts.max": 8, "pts.low": 36, "pts.span": 24 });
-const PTS = [["pts.max","Points — notes per bar",1,16],["pts.low","Points — lowest note",12,72],["pts.span","Points — range (semitones)",5,60]];
+Object.assign(P, { "pts.max": 8, "pts.low": 36, "pts.span": 24, "viz.ink": 60, "viz.zoom": 100, "viz.y": 50 });
+const PTS = [["pts.max","Points — notes per bar",1,16],["pts.low","Points — lowest note",12,72],["pts.span","Points — range (semitones)",5,60],
+  ["viz.ink","Visualizer — ink over the feed",0,100],["viz.zoom","Visualizer — zoom %",100,400],["viz.y","Visualizer — crop height",0,100]];
 let Q = P, modOn = true;
 const Drive = window.UnlimiterDrive ? UnlimiterDrive.create({ onChange: () => {}, getOutputCanvas: () => CV }) : null;
 if(Drive){ PARAMS.forEach(q => Drive.registerTarget(q.key, q.label, q.min, q.max)); Drive.registerTarget("bpm", "Pattern — BPM", 20, 300);
@@ -188,7 +191,7 @@ function setKey(k, v){ // one way in for sliders, Dice and starters
   P[k] = q ? pat()[q.off] : v; }
 
 /* ============================ what plays: pattern > Overtone > points > movement, then Drive offsets ============================ */
-const OPT = { scale: "minor", root: 0, seed: 1, synthTo: -1, drums: false, freeze: false, from: "auto", ot: false,
+const OPT = { scale: "minor", root: 0, seed: 1, synthTo: -1, drums: false, freeze: false, from: "auto", ot: false, viz: "auto", vizFit: 0, vizBack: true,
   map: { kick: 0, clap: 1, hat: 5, perc: 2, bass: 9, lead: 10, pad: 11 } };
 const otSteps = new Map();            // Overtone's absolute step -> notes, last 8 bars
 let rackPts = null, frozen = null, livePat = initPattern(), deltas = [], touched = new Set();
@@ -346,7 +349,7 @@ const homeNote = k => { const p = pat(); for(let i = 0; i < 128; i++) if(p[noteB
 function drawFront(){
   if(!front) return; const box = $("front"), p = pat(), focus = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.f : null, synth = isSynth(), k = synthIx(), o = synth ? SYNTH(k) : DRUM(part), n = pre(part); box.innerHTML = ""; knobs = {};
   [["7px","auto","auto","7px",35],["7px","7px","auto","auto",110],["auto","auto","7px","7px",70],["auto","7px","7px","auto",10]].forEach(([t, r, b, l, a]) => { const e = el("i", "screw"); Object.assign(e.style, { top: t, right: r, bottom: b, left: l }); e.style.setProperty("--a", a + "deg"); box.append(e); });
-  const crown = el("div"), plate = el("div", "", "UNLIMITER"), tank = el("div"), tiles = el("div"); crown.id = "crown"; plate.id = "plate"; tank.id = "tank"; tiles.id = "tiles"; plate.append(el("small", "", "Pattern workbench")); tank.append(TK); crown.append(plate, tank); box.append(crown, tiles);
+  const crown = el("div"), plate = el("div", "", "Algorhyth-EM-X"), tank = el("div"), tiles = el("div"); crown.id = "crown"; plate.id = "plate"; tank.id = "tank"; tiles.id = "tiles"; plate.append(el("small", "", "by the Unlimiter")); tank.append(TK, vizSel); tank.classList.toggle("feed", !!vizNow); vizSel.className = ""; crown.append(plate, tank); box.append(crown, tiles);
   const deck = el("div", "deck"), sec = synth ? "sec-synth" : "sec-drum";
   const mod = (title, span, cls) => { const m = el("div", "mod " + (cls || sec)); m.style.gridColumn = "span " + span; if(title) m.append(el("h3", "", title)); deck.append(m); return m; }, kn = m => { const d = el("div", "kn"); m.append(d); return d; };
   const sws = m => { const d = el("div", "sw"); m.append(d); return d; }, btn = (d, id, text, on, fn, cls) => { const b = el("button", (cls || "") + (on ? " on" : ""), text); b.dataset.f = id; b.setAttribute("aria-pressed", !!on); b.onclick = fn; d.append(b); return b; };
@@ -390,7 +393,28 @@ function drawFront(){
     b.onclick = () => edit(q => { if(acc) q[A + 2 + (s >> 3)] ^= 1 << (s & 7); else if(synth) q[noteByte(k, s)] ^= 128; else setStep(q, part, s, !getStep(q, part, s)); }); cells.push({ c: b, f: get, s, on }); keys.append(b); }
   box.append(ms, keys); if(focus){ const f = [...box.querySelectorAll("[data-f]")].find(e => e.dataset.f === focus); if(f) f.focus({ preventScroll: true }); } }
 /* the ink tank: one drop per part, thrown up by its own hits; synth Drive makes the ink hotter */
-const TK = el("canvas"), TW = 240, TH = 36; TK.width = TW; TK.height = TH; TK.setAttribute("aria-hidden", "true"); const tg2 = TK.getContext("2d"), tim = tg2.createImageData(TW, TH), rise = new Float32Array(14), CALM = matchMedia("(prefers-reduced-motion: reduce)").matches; let heat = 0;
+const TK = el("canvas"), INK = el("canvas"), TW = 240, TH = 36; INK.width = TW; INK.height = TH; TK.setAttribute("aria-hidden", "true"); const tkg = TK.getContext("2d"), tg2 = INK.getContext("2d"), tim = tg2.createImageData(TW, TH), rise = new Float32Array(14), CALM = matchMedia("(prefers-reduced-motion: reduce)").matches; let heat = 0;
+/* what the visualizer shows: a picture from the Rack or another tab, the incoming points, or the ink alone */
+let rackImg = null, vizNow = null, lastList = [];
+const vizSel = el("select"); vizSel.setAttribute("aria-label", "Visualizer shows"); vizSel.title = "What the visualizer shows"; vizSel.onchange = () => { OPT.viz = vizSel.value; vizMenus(); };
+const imgSize = v => v ? [v.videoWidth || v.width || 0, v.videoHeight || v.height || 0] : [0, 0], usable = v => { const [w, h] = imgSize(v); return w > 0 && h > 0 ? v : null; };
+function feed(){ const L = window.UnlimiterLink, m = OPT.viz; if(m === "ink" || m === "points") return null; if(m === "rack") return usable(rackImg);
+  if(m.startsWith("tab:")) return L && L.latestImage ? L.latestImage(m.slice(4)) : null;
+  if(usable(rackImg)) return rackImg; if(!L || !L.imageSenders) return null; const s = L.imageSenders().filter(x => x.age < 1.5).sort((a, b) => (b.name === "lattice") - (a.name === "lattice"))[0]; return s ? L.latestImage(s.name) : null; }
+function vizMenus(){ const L = window.UnlimiterLink, tabs = L && L.imageSenders ? L.imageSenders().filter(s => s.age < 3).map(s => "tab:" + s.name) : []; if(OPT.viz.startsWith("tab:") && !tabs.includes(OPT.viz)) tabs.push(OPT.viz);
+  const list = ["auto", ...tabs, "rack", "points", "ink"], name = v => v === "auto" ? "Whatever is sending" : v === "rack" ? "Rack image cable" : v === "points" ? "Incoming points" : v === "ink" ? "Ink tank only" : v[4].toUpperCase() + v.slice(5);
+  for(const s of [vizSel, $("vizPick")]){ if(!s) continue; if([...s.options].map(o => o.value).join() !== list.join()){ s.innerHTML = ""; list.forEach(v => s.add(new Option(name(v), v))); } s.value = OPT.viz; }
+  if(L && L.wantImages) L.wantImages((front || OPT.vizBack) && (OPT.viz === "auto" || OPT.viz.startsWith("tab:"))); }
+function drawFeed(c, img, W, H){ // fill: cropped to the window; whole: fitted; mirror: whole, repeated outward
+  const [w, h] = imgSize(img), z = clamp(Q["viz.zoom"], 100, 400) / 100, y0 = clamp(Q["viz.y"], 0, 100) / 100, k = (OPT.vizFit ? Math.min(W / w, H / h) : Math.max(W / w, H / h)) * z, dw = w * k, dh = h * k, x = (W - dw) / 2, y = (H - dh) * y0;
+  try{ if(OPT.vizFit !== 2){ c.drawImage(img, x, y, dw, dh); return; }
+    const n = Math.min(12, Math.ceil(W / dw / 2)); for(let i = -n; i <= n; i++){ c.save(); c.translate(x + i * dw + (i & 1 ? dw : 0), y); c.scale(i & 1 ? -1 : 1, 1); c.drawImage(img, 0, 0, dw + .5, dh); c.restore(); } }catch(e){} }
+function drawDots(c, list, W, H){ c.save(); c.globalCompositeOperation = "lighter"; for(const q of list){ const r = (2 + Math.min(6, q.s * 2)) * H / 200; c.fillStyle = "rgba(205,166,255,.25)"; c.beginPath(); c.arc(q.x * W, q.y * H, r * 2.4, 0, 7); c.fill(); c.fillStyle = "rgba(255,190,222,.9)"; c.beginPath(); c.arc(q.x * W, q.y * H, r, 0, 7); c.fill(); } c.restore(); }
+function paintViz(now){
+  paintTank(now); const box = TK.parentNode; if(!box || !box.clientWidth) return; const dots = OPT.viz === "points", big = !!(vizNow || dots); if(box.classList.contains("feed") !== big) box.classList.toggle("feed", big);
+  const r = Math.min(2, devicePixelRatio || 1, 1400 / box.clientWidth), W = Math.round(box.clientWidth * r), H = Math.round(box.clientHeight * r); if(TK.width !== W || TK.height !== H){ TK.width = W; TK.height = H; }
+  tkg.fillStyle = "#150b19"; tkg.fillRect(0, 0, W, H); if(vizNow) drawFeed(tkg, vizNow, W, H); else if(dots) drawDots(tkg, lastList, W, H);
+  if(big){ tkg.globalCompositeOperation = "screen"; tkg.globalAlpha = clamp(Q["viz.ink"], 0, 100) / 100; } tkg.imageSmoothingEnabled = true; tkg.drawImage(INK, 0, 0, W, H); tkg.globalCompositeOperation = "source-over"; tkg.globalAlpha = 1; }
 function paintTank(now){
   const p = livePat, t = CALM ? 0 : now / 1000, X = [], Y = [], S = []; let h = 0; for(let k = 0; k < 5; k++) h = Math.max(h, clamp(Q["s" + (k + 1) + ".drv"], 0, 127) / 127 * env[9 + k]); heat += (h - heat) * .08;
   for(let i = 0; i < 14; i++){ rise[i] += (env[i] - rise[i]) * (env[i] > rise[i] ? .35 : .05); X[i] = (i + .5) / 14 * TW + Math.sin(t * .5 + i * 2.1) * 6; Y[i] = TH * (.95 - rise[i] * .6) + Math.sin(t * .8 + i) * 1.6; S[i] = 22 + rise[i] * 60; }
@@ -400,7 +424,7 @@ function paintTank(now){
   tg2.putImageData(tim, 0, 0); }
 const mode = () => keyMode === "keys" && !isSynth() ? "steps" : keyMode;
 function goSlot(i){ slot = (i + NPAT) % NPAT; bar = 0; pass = []; lastLoop = null; hand = {}; $("slot").value = slot; followNotes(); draw(); }
-function paintFront(){ if(!front) return; paintTank(performance.now()); for(const k in knobs) knobs[k](); const t = $("lcdText"); if(!t) return; const p = pat(), a = label(slot) + "  " + str(p, 0, 8).trimEnd() + "  " + (Q.bpm || tempo(p)).toFixed(1), b = lastTouch || partName(part); if(t.firstChild.textContent !== a) t.firstChild.textContent = a; if(t.lastChild.textContent !== b) t.lastChild.textContent = b;
+function paintFront(){ if(!front) return; paintViz(performance.now()); for(const k in knobs) knobs[k](); const t = $("lcdText"); if(!t) return; const p = pat(), a = label(slot) + "  " + str(p, 0, 8).trimEnd() + "  " + (Q.bpm || tempo(p)).toFixed(1), b = lastTouch || partName(part); if(t.firstChild.textContent !== a) t.firstChild.textContent = a; if(t.lastChild.textContent !== b) t.lastChild.textContent = b;
   document.querySelectorAll("[data-pad]").forEach(e => e.classList.toggle("hit", env[e.dataset.pad] > .35)); }
 
 /* ============================ panel ============================ */
@@ -418,7 +442,7 @@ function addRoute(key, source, depth, opt){ const M = Drive.state.matrix; if(!M.
   Drive.rebuildMatrix(); setLive(true); if(!source){ $("d-drive").open = true; const w = $("g-drive").querySelectorAll(".mrow"); if(w.length) w[w.length - 1].scrollIntoView({ block: "center" }); } }
 const signed = v => (v > 64 ? "+" : "") + (v - 64);
 function drawPanel(){
-  syncP(); rows = Object.fromEntries(Object.entries(rows).filter(([k]) => k.startsWith("pts.")));
+  syncP(); rows = Object.fromEntries(Object.entries(rows).filter(([k]) => /^(pts|viz)\./.test(k)));
   const box = $("g-sound"), p = pat(), synth = isSynth(), o = synth ? SYNTH(synthIx()) : DRUM(part), n = pre(part), sec = synth ? "sec-synth" : "sec-drum"; box.innerHTML = "";
   $("soundTitle").textContent = partName(part) + " — sound"; $("moveTitle").textContent = partName(part) + " — pattern movement"; $("d-sound").className = $("d-move").className = "group " + sec;
   const bits = (off, mask, shift) => (q, v) => { q[off] = (q[off] & ~mask) | (v << shift); };
@@ -445,6 +469,9 @@ function paintRows(){ const mod = new Set(Drive && modOn ? Drive.modulatedKeys()
 
 /* ---- sources: points and Overtone ---- */
 let srcSel = null, srcNote = null;
+function buildViz(){ const box = $("g-viz"), row = el("div", "row"), s = el("select"); s.id = "vizPick"; s.setAttribute("aria-label", "Visualizer shows"); s.onchange = () => { OPT.viz = s.value; vizMenus(); }; row.append(el("label", "", "Shows"), s); box.append(row);
+  chooser(box, "Fit", ["Fill the window", "Whole picture", "Mirrored"], OPT.vizFit, v => { OPT.vizFit = v; }).id = "vizFit"; slider(box, "Zoom", "viz.zoom", 100, 400, v => v + "%"); slider(box, "Crop height", "viz.y", 0, 100, v => v + "%"); slider(box, "Ink over it", "viz.ink", 0, 100, v => v + "%");
+  check(box, "Also behind the pattern display and output", () => OPT.vizBack, v => { OPT.vizBack = v; vizMenus(); }).id = "vizBack"; box.append(el("div", "note", "Open Lattice or Overtone in a window beside this one, or patch any tool's image into visualizer in the Rack.")); vizMenus(); }
 function buildSources(){ const box = $("g-src"); const row = el("div", "row"); srcSel = el("select"); srcSel.setAttribute("aria-label", "Listen to"); srcSel.onchange = () => { OPT.from = srcSel.value; }; row.append(el("label", "", "Listen to"), srcSel); box.append(row);
   srcNote = el("div", "note"); box.append(srcNote);
   chooser(box, "Points play", ["No synth", ...[1,2,3,4,5].map(i => "Synth " + i)], OPT.synthTo + 1, v => { OPT.synthTo = v - 1; if(v){ setLive(true); pick(8 + v); } }).id = "ptsTo";
@@ -453,7 +480,7 @@ function buildSources(){ const box = $("g-src"); const row = el("div", "row"); s
   const sc = Object.keys(SCALES); chooser(box, "Scale", sc, sc.indexOf(OPT.scale), v => { OPT.scale = sc[v]; }).id = "scale"; chooser(box, "Root", NOTES, OPT.root, v => { OPT.root = v; }).id = "root";
   check(box, "Follow Overtone's notes", () => OPT.ot, v => { OPT.ot = v; if(v) setLive(true); }).id = "otOn";
   const parts = ["Off", ...Array.from({ length: 14 }, (_, i) => partName(i))]; const more = el("details"); more.append(el("summary", "note", "Which part plays what")); box.append(more); Object.keys(OPT.map).forEach(k => chooser(more, "Overtone " + k, parts, OPT.map[k] + 1, v => { OPT.map[k] = v - 1; }).id = "ot-" + k); sources(); }
-function sources(){ if(!srcSel) return; const names = window.UnlimiterLink ? UnlimiterLink.senders().filter(s => s.age < 3).map(s => s.name) : [], list = ["auto", "rack", ...names];
+function sources(){ vizMenus(); if(!srcSel) return; const names = window.UnlimiterLink ? UnlimiterLink.senders().filter(s => s.age < 3).map(s => s.name) : [], list = ["auto", "rack", ...names];
   if([...srcSel.options].map(o => o.value).join() !== list.join()){ srcSel.innerHTML = ""; list.forEach(v => srcSel.add(new Option(v === "auto" ? "whatever is sending" : v === "rack" ? "Rack cable" : v, v))); if(!list.includes(OPT.from)) OPT.from = "auto"; srcSel.value = OPT.from; }
   const n = (frozen || []).length, ot = otSeen && performance.now() - otSeen < 3000; srcNote.textContent = (n ? n + " points arriving. " : "No points yet: open Lattice in another tab, or patch a points cable in the Rack. ") + (ot ? "Overtone is playing." : "To follow Overtone, open it in another tab and press Play."); }
 
@@ -473,11 +500,11 @@ function buildRig(){ const box = $("g-rig"); if(!Drive){ box.append(el("div", "n
   mk("Save rig", () => download(JSON.stringify({ tool: "emx1", opt: OPT, moves: Object.fromEntries([...MOVES, ...PTS].map(m => [m[0], P[m[0]]])), _drive: Drive.serialize() }, null, 1), "emx1-rig.json"));
   const f = el("input"); f.type = "file"; f.accept = ".json"; f.hidden = true; f.onchange = async () => { try{ const j = JSON.parse(await f.files[0].text()); if(j.tool !== "emx1") throw 0; for(const k in j.moves) if(k in P) P[k] = +j.moves[k] || 0; const map = Object.assign({}, OPT.map, j.opt.map); Object.assign(OPT, j.opt, { map, freeze: false }); Drive.load(j._drive); setLive(true); syncUI(); say("Rig loaded."); }catch(e){ say("That is not a rig saved by this tool."); } f.value = ""; };
   mk("Load rig", () => f.click()); box.append(b, f, el("div", "note", "Starters act on the selected synth. When you like what you hear, Print last loop writes it into the pattern for the card.")); }
-function syncUI(){ $("ptsTo").value = OPT.synthTo + 1; $("ptsDrums").checked = OPT.drums; $("otOn").checked = OPT.ot; $("scale").value = Object.keys(SCALES).indexOf(OPT.scale); $("root").value = OPT.root; Object.keys(OPT.map).forEach(k => $("ot-" + k).value = OPT.map[k] + 1); for(const k in rows) rows[k].refresh(); draw(); }
+function syncUI(){ $("ptsTo").value = OPT.synthTo + 1; $("ptsDrums").checked = OPT.drums; $("otOn").checked = OPT.ot; $("vizFit").value = OPT.vizFit; $("vizBack").checked = OPT.vizBack; vizMenus(); $("scale").value = Object.keys(SCALES).indexOf(OPT.scale); $("root").value = OPT.root; Object.keys(OPT.map).forEach(k => $("ot-" + k).value = OPT.map[k] + 1); for(const k in rows) rows[k].refresh(); draw(); }
 
 /* ============================ the picture ============================ */
 const g = CV.getContext("2d"), HUE = [265, 285, 305, 230, 205];
-function picture(list){ const W = 1280, H = 720, p = livePat, ls = lastStep(p), n = bars(p) * ls, X = 40, w = W - 80, split = 420; g.fillStyle = "#0b0d0e"; g.fillRect(0, 0, W, H);
+function picture(list){ const W = 1280, H = 720, p = livePat, ls = lastStep(p), n = bars(p) * ls, X = 40, w = W - 80, split = 420; g.fillStyle = "#0b0d0e"; g.fillRect(0, 0, W, H); if(OPT.vizBack && vizNow){ drawFeed(g, vizNow, W, H); g.fillStyle = "rgba(8,9,10,.35)"; g.fillRect(0, 0, W, H); }
   const xOf = s => X + ((s >> 4) * ls + (s & 15)) / n * w, cw = w / n;
   for(let i = 0; i <= n; i++){ g.fillStyle = i % ls === 0 ? "#30363a" : i % 4 === 0 ? "#1b1f22" : "#121517"; g.fillRect(X + i * cw, 30, 1, H - 60); }
   let lo = 127, hi = 0; for(let k = 0; k < 5; k++) for(let i = 0; i < n; i++){ const v = p[noteByte(k, ((i / ls) | 0) * 16 + i % ls)]; if(v < 128){ lo = Math.min(lo, v); hi = Math.max(hi, v); } } if(hi - lo < 12){ hi = Math.min(127, lo + 12); }
@@ -494,12 +521,12 @@ const POINT_SRC = [["count","count"],["x","centre x"],["y","centre y"],["speed",
 if(Drive){ Drive.mountPanel($("g-drive")); [...SOURCES, ...POINT_SRC].forEach(s => Drive.registerSource(...s)); } else $("g-drive").append(el("div", "note", "unlimiter-drive.js was not found next to this file."));
 if(hostDrive && hostDrive.registerSource){ SOURCES.forEach(s => { try{ hostDrive.registerSource(...s); }catch(e){} }); addEventListener("pagehide", () => SOURCES.forEach(s => { try{ hostDrive.unregisterSource(s[0]); }catch(e){} })); $("clock").value = "drive"; }
 if(window.UnlimiterDice && Drive){ const dice = UnlimiterDice.create({ tool: "emx1", get: k => P[k], set: (k, v) => { const t = performance.now(); if(t - lastRoll > 800) remember(); lastRoll = t; setKey(k, v); }, params: UnlimiterDice.fromDrive(Drive, null), refresh: k => rows[k] && rows[k].refresh(), drive: Drive,
-    off: ["*.lvl", "*.pan", "*.tune", "bpm", "swing", "acc.*", "pts.*", "*.dens", "*.rot", "*.trans", "*.gate"], ranges: { "*.cut": [25, 127], "*.res": [0, 105], "d*.pit": [40, 90] } }); dice.mountPanel($("g-dice")); }
+    off: ["*.lvl", "*.pan", "*.tune", "bpm", "swing", "acc.*", "pts.*", "*.dens", "*.rot", "*.trans", "*.gate", "viz.*"], ranges: { "*.cut": [25, 127], "*.res": [0, 105], "d*.pit": [40, 90] } }); dice.mountPanel($("g-dice")); }
 let notesOut = null;
 function getNotes(){ const p = livePat, ls = lastStep(p), n = bars(p) * ls, out = []; for(let i = 0; i < n; i++){ const s = ((i / ls) | 0) * 16 + i % ls, hot = head && head.i === i ? 3 : 1; for(let k = 0; k < 5; k++){ const v = p[noteByte(k, s)]; if(v < 128) out.push([(i + .5) / n, .55 * (1 - v / 127), hot, HUE[k]]); } for(let k = 0; k < 9; k++) if(getStep(p, k, s)) out.push([(i + .5) / n, .6 + k * .045, hot, 25]); }
   notesOut = UnlimiterPorts.ensurePoints(notesOut, Math.max(1, out.length), "uv"); notesOut.count = out.length; notesOut.aspect = 16 / 9;
   out.forEach(([x, y, z, h], i) => { notesOut.positions.set([x, y, 0], i * 3); notesOut.colors.set(h === 25 ? [.91, .58, .35] : [.62, .55, 1], i * 3); notesOut.sizes[i] = z; notesOut.presence[i] = 1; }); UnlimiterPorts.bump(notesOut); return notesOut; }
-if(window.UnlimiterPorts) UnlimiterPorts.publish({ tool: "emx1", label: "EMX-1 Workbench", outputs: { out: { type: "image", label: "image", get: () => CV }, notes: { type: "points", label: "notes", get: getNotes } }, inputs: { points: { type: "points", label: "points", set: f => { rackPts = f && (f.count | 0) > 0 ? f : null; } } } });
+if(window.UnlimiterPorts) UnlimiterPorts.publish({ tool: "emx1", label: "Algorhyth-EM-X", outputs: { out: { type: "image", label: "image", get: () => CV }, notes: { type: "points", label: "notes", get: getNotes } }, inputs: { points: { type: "points", label: "points", set: f => { rackPts = f && (f.count | 0) > 0 ? f : null; } }, image: { type: "image", label: "visualizer", set: v => { rackImg = v || null; } } } });
 if(window.UnlimiterLink) UnlimiterLink.listen(() => sources(), null);
 
 /* ============================ files ============================ */
@@ -536,9 +563,9 @@ function frame(now){
   while(AC && queue.length && queue[0].t <= AC.currentTime){ head = queue.shift(); head.fired.forEach((f, i) => { if(f) env[i] = 1; }); paintHead(head.slot); }
   for(let i = 0; i < 14; i++) env[i] *= Math.exp(-dt * 7);
   if(playing && head && Drive && !hostDrive && $("clock").value === "pattern"){ const c = Drive.state.clock; if(!Drive.state.midi.clockOk){ c.bpm = head.bpm; c.beats = beatsNow(); } }
-  const list = resolve(dt); if(playing) send(); paintLive(); picture(list); if(now - slow > 80){ slow = now; paintRows(); } paintFront(); if(Drive) Drive.pushFrame(CV); requestAnimationFrame(frame); }
+  const list = lastList = resolve(dt); vizNow = feed(); if(playing) send(); paintLive(); picture(list); if(now - slow > 80){ slow = now; paintRows(); } paintFront(); if(Drive) Drive.pushFrame(CV); requestAnimationFrame(frame); }
 window.EMX1 = { P, Q: () => Q, OPT, engine: E, livePattern: () => livePat, pattern: pat, lastLoop: () => lastLoop, head: () => head, printNow, points: PS };
-buildRig(); buildSources(); setView(front); setInterval(sources, 1000); setLive(true); drawSlots(); followNotes(); draw(); requestAnimationFrame(frame);
+buildRig(); buildViz(); buildSources(); setView(front); setInterval(sources, 1000); setLive(true); drawSlots(); followNotes(); draw(); requestAnimationFrame(frame);
 </script>
 </body>
 </html>

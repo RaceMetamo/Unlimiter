@@ -1129,6 +1129,7 @@ function drawFrame(now){
   if(now - lastPanel > 120){ lastPanel = now; for(const k in rows) rows[k].refresh(); drawScopes(); refreshPtsUI(); patUI(); }
   updateStatus();
   if(Drive) Drive.pushFrame(cv);
+  if(window.UnlimiterLink && UnlimiterLink.sendImage) UnlimiterLink.sendImage("overtone", cv);   // only while a tab asks for pictures
   requestAnimationFrame(drawFrame);
 }
 
