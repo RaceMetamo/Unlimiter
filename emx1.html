@@ -86,6 +86,17 @@
   @container (max-width:480px){#crown{grid-template-columns:1fr!important}}
   @container (max-width:860px){.deck>*{grid-column:span 6!important} #lcd{grid-column:1/-1!important} #pads{grid-template-columns:repeat(7,1fr)} #keys{grid-template-columns:repeat(8,1fr)}}
   @container (max-width:480px){.deck>*{grid-column:1/-1!important}}
+  /* ---- simple mode: the panel alone, scaled to the screen ---- */
+  body.simple{overflow:hidden!important} body.simple #panel,body.simple #bar,body.simple #top{display:none} body.simple::before{content:"";position:fixed;inset:0;z-index:40;background:radial-gradient(#33233a,#120a15)}
+  body.simple #front{position:fixed;left:0;top:0;z-index:41;transform-origin:0 0;border-radius:18px;padding:16px 22px 14px} body.simple.tall #front{inset:0;width:auto!important;transform:none!important;overflow:auto;border-radius:0}
+  body.simple #plate{font-size:24px} body.simple #tank.feed{height:112px;border-radius:40px} body.simple #tank{height:112px;border-radius:56px} body.simple #crown{grid-template-columns:auto minmax(0,1fr) auto;margin-bottom:10px} body.simple #tiles{height:16px;background-size:28px 14px;margin:0 -22px 10px}
+  #front .corner{display:grid;grid-template-columns:repeat(3,auto);gap:8px;align-content:center} #front .corner button{padding:9px 12px}
+  body.simple .mod h3{font-size:13.5px!important;margin-bottom:4px} body.simple .knob{font-size:12.5px} body.simple .knob b{font-size:12.5px} body.simple .mod .sw button{font-size:12.5px;padding:6px 8px} body.simple #lcd canvas{height:104px} body.simple #lcdText{font-size:14px}
+  body.simple .trans button{font-size:14px;padding:13px 4px} body.simple #front #pads{margin:12px 0 10px} body.simple .modes button{font-size:13.5px;padding:7px 14px} body.simple #front .modes{margin-bottom:8px} body.simple #front #keys{padding:8px} body.simple #front .stepkey{height:74px;font-size:14px;overflow:hidden} body.simple .stepkey small{font-size:10.5px;opacity:.75;height:13px}
+  .duo{display:grid;grid-template-columns:3fr 2fr;gap:16px} body.tall .duo{grid-template-columns:1fr}
+  .pickr{display:flex;gap:6px;margin-bottom:8px} .pickr select{margin:0!important;min-width:0;flex:1;font-size:13px} .pickr button{padding:4px 10px} #front .knob.none{opacity:.3;pointer-events:none}
+  #front .stepkey.wait{animation:blink .5s steps(2) infinite} @keyframes blink{50%{opacity:.45}}
+  #front #hint{display:flex;gap:18px;align-items:center;margin-top:10px;min-height:34px;padding:6px 14px;border-radius:8px;background:#2b1730;color:#f4e6f0;font-size:14px;box-shadow:inset 0 2px 4px #000a,0 1px 0 #f3fff3aa} #hint .what{flex:1} #hint #status{flex:1;color:#d5f59a;font-size:14px;min-height:0} #hint #status:empty{display:none}
   @media(max-width:1000px){body{display:block;overflow:auto} #panel{width:auto;border:0} #stage{overflow:visible} #top{flex-wrap:wrap} #cv{width:100%} .scroll{max-width:calc(100vw - 32px)}}
 </style>
 <script src="unlimiter-ui.js"></script>
@@ -96,6 +107,7 @@
     <h1>Algorhyth-EM-X</h1>
     <button id="play">Play</button>
     <button id="view">Grid view</button>
+    <button id="simple" title="One full-screen panel, no menus">Simple mode</button>
     <label>Card file <input type="file" id="file" accept=".emx,.EMX"></label>
     <button id="save" disabled>Save .emx</button><button id="wav">Save .wav</button><button id="undo">Undo</button>
     <button id="live" title="Everything that moves the pattern: Drive, points, Overtone, pattern movement">Modulation on</button>
@@ -145,10 +157,10 @@
 "use strict";
 const E = window.UnlimiterEMX1, {HEAD,BLOCK,SIZE,NPAT,DRUM,SYNTH,FX,DRUM_PARTS,DRUM_WAVES,SYNTH_WAVES,OSC,OSC_EDIT,FILTERS,FXN,FX_EDIT,CHAINS,BEATS,BEAT_LEN,DESTS,MODTYPES,ACC,SR,
   str,isEmx,label,block,tempo,setTempo,word,setWord,gateSteps,bars,beat,rollN,lastStep,getStep,setStep,noteByte,gateByte,initPattern,clamp,PARAMS,MOVES,SCALES} = E;
-const $ = id => document.getElementById(id), CV = $("cv");   // the picture moves between the two views
+const $ = id => document.getElementById(id), CV = $("cv"), ST = $("status");   // the picture moves between the two views
 const el = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; };
 const NOTES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"], noteName = n => NOTES[n % 12] + (Math.floor(n / 12) - 1);
-const say = t => { $("status").textContent = t; };
+const say = t => { ST.textContent = t; };
 
 /* ============================ card file and editing ============================ */
 let image = new Uint8Array(SIZE), loaded = false, fileName = "NEWCARD.EMX", slot = 0, bar = 0, part = 0, octave = 3, clip = null, dirty = false;
@@ -169,7 +181,7 @@ function edit(fn, redraw = true){ remember(); fn(pat()); dirty = true; if(redraw
 let hostDrive = null; try{ if(window.parent !== window && window.parent.__rackDrive) hostDrive = window.parent.__rackDrive; }catch(e){}
 const P = {}, byKey = new Map(PARAMS.map(q => [q.key, q])), moveKey = new Map(MOVES.map(m => [m[0], m]));
 MOVES.forEach(m => P[m[0]] = m[4]);
-Object.assign(P, { "pts.max": 8, "pts.low": 36, "pts.span": 24, "viz.ink": 60, "viz.zoom": 100, "viz.y": 50 });
+Object.assign(P, { "pts.max": 8, "pts.low": 36, "pts.span": 24, "viz.ink": 60, "viz.zoom": 100, "viz.y": 50, vol: 100 });
 const PTS = [["pts.max","Points — notes per bar",1,16],["pts.low","Points — lowest note",12,72],["pts.span","Points — range (semitones)",5,60],
   ["viz.ink","Visualizer — ink over the feed",0,100],["viz.zoom","Visualizer — zoom %",100,400],["viz.y","Visualizer — crop height",0,100]];
 let Q = P, modOn = true;
@@ -232,7 +244,7 @@ function resolve(dt){
 }
 
 /* ============================ audio ============================ */
-let AC = null, node = null, playing = false, starting = false;
+let AC = null, node = null, master = null, playing = false, starting = false;
 const sentWaves = new Set(), queue = []; let pass = [], lastLoop = null, passTouched = null, sentPat = null, sentDelta = "", sentBpm = 0, head = null, silentKey = "";
 const env = new Float32Array(14);
 const WORKLET = `const E=${E.source};
@@ -262,9 +274,9 @@ async function audio(){ if(node) return true;
   try{ const url = URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })); await AC.audioWorklet.addModule(url); URL.revokeObjectURL(url);
     node = new AudioWorkletNode(AC, "emx1", { numberOfInputs: 0, outputChannelCount: [2] }); }
   catch(e){ node = pageNode(); }   // opened as a local file: Chrome refuses the module, so the engine runs on the page
-  node.connect(AC.destination);
+  master = AC.createGain(); node.connect(master); master.connect(AC.destination);
   node.port.onmessage = m => { const s = m.data; queue.push(s); if(s.i === 0){ pass = []; passTouched = touched; touched = new Set(); }
-    pass.push(s); if(s.i === s.n - 1 && pass.length === s.n) lastLoop = { slot, snaps: pass, touched: new Set([...(passTouched || []), ...touched]) }; };
+    pass.push(s); if(s.i === s.n - 1 && pass.length === s.n) lastLoop = { slot, snaps: pass, touched: new Set([...(passTouched || []), ...touched]) }; endOfPass(s); };
   node.onprocessorerror = () => say("The audio engine stopped. Reload the page; save your work first.");
   return true; }
 async function toggle(){ if(starting) return; if(playing){ stop(); return; } starting = true;
@@ -272,16 +284,16 @@ async function toggle(){ if(starting) return; if(playing){ stop(); return; } sta
     if(follows()){ const spb = 1 / BEAT_LEN[beat(livePat)], n = bars(livePat) * lastStep(livePat); at = Math.round(clockDrive().state.clock.beats * spb) ; base0 = 0; at = ((at % n) + n) % n; base0 = Math.round(clockDrive().state.clock.beats) - Math.round(at / spb); }
     node.port.postMessage({ start: at }); $("play").textContent = "Stop"; $("play").classList.add("on"); if(front) drawFront();
   }catch(e){ say("Audio could not start: " + e.message); } finally { starting = false; } }
-function stop(){ playing = false; if(node) node.port.postMessage({ stop: 1 }); queue.length = 0; head = null; $("play").textContent = "Play"; $("play").classList.remove("on"); paintHead(-1); if(front) drawFront(); }
+function stop(){ if(keep){ keep = 0; if(lastLoop) printNow(); } if(nextSlot >= 0){ const n = nextSlot; nextSlot = -1; goSlot(n); } playing = false; if(node) node.port.postMessage({ stop: 1 }); queue.length = 0; head = null; $("play").textContent = "Play"; $("play").classList.remove("on"); paintHead(-1); if(front) drawFront(); }
 
 /* ============================ print ============================ */
-function printNow(){
+function printNow(){ if(nextSlot >= 0 && !lastLoop) return;
   if(!lastLoop || lastLoop.slot !== slot){ say("Let the pattern play through once, then print."); return; }
   const r = E.printLoop(pat(), lastLoop.snaps, lastLoop.touched); if(!r){ say("The pattern length changed. Let it play through once more, then print."); return; }
   edit(p => p.set(r.pattern), false); hand = {}; motionRec = false; setLive(false); drawSlots(); draw();
   const a = r.report, bits = ["Printed to " + label(slot) + ": steps, notes and " + (a.lanes.length ? a.lanes.length + " motion lane" + (a.lanes.length > 1 ? "s" : "") + " (" + a.used + " of 24 slots used)" : "settings") + "."];
   if(a.averaged.length) bits.push("Held at their average, because they cannot move on the EMX or the slots ran out: " + a.averaged.join(", ") + ".");
-  if(a.dropped) bits.push(a.dropped + " switched-off motion lane" + (a.dropped > 1 ? "s were" : " was") + " removed."); bits.push("Modulation is now off so you hear the printed pattern. Undo takes it back."); say(bits.join(" ")); }
+  if(a.dropped) bits.push(a.dropped + " switched-off motion lane" + (a.dropped > 1 ? "s were" : " was") + " removed."); bits.push("Modulation is now off so you hear the printed pattern. Undo takes it back."); say(simple ? "Kept in " + label(slot) + (a.lanes.length ? ": " + a.lanes.length + " moving knob" + (a.lanes.length > 1 ? "s" : "") + ", " + a.used + " of 24 motion slots used." : ".") + (a.averaged.length ? " These cannot move on the EMX and stay at their average: " + a.averaged.join(", ") + "." : "") + " Undo takes it back." : bits.join(" ")); }
 function setLive(v){ modOn = v; $("live").textContent = v ? "Modulation on" : "Modulation off"; $("live").classList.toggle("on", v); }
 
 /* ============================ stage: grids ============================ */
@@ -328,10 +340,37 @@ let front = true, fxTab = 0, keyMode = "steps", recOn = false, knobs = {}, lastT
 try{ front = localStorage.getItem("unlimiter.emx1.view") !== "grid"; }catch(e){}
 function setView(v){ front = v; document.body.classList.toggle("front", v); $("view").textContent = v ? "Grid view" : "Panel view"; try{ localStorage.setItem("unlimiter.emx1.view", v ? "panel" : "grid"); }catch(e){}
   if(!v) $("top").prepend(CV); $("d-sound").open = !v; draw(); }
+
+/* ---- simple mode: every control on one screen, always in the same place ---- */
+let lastHint = "Point at any control to see what it does.", simple = false, keep = 0, nextSlot = -1, patPage = 0;
+const HINT = { Volume: "How loud everything is.", Tempo: "The speed, in beats per minute.", Swing: "Delays every second step for a looser groove.", Accent: "How much louder accented steps are than the rest.",
+  Pitch: "Tunes the drum up or down.", Glide: "Slides from one note to the next.", Tune: "Fine-tunes this synth.", Cutoff: "Opens or closes the filter: lower is darker, higher is brighter.", Resonance: "Emphasises the sound right at the cutoff. High settings whistle.",
+  "EG int": "How far each note sweeps the filter. Right sweeps down from bright, left sweeps up.", Drive: "Overdrives this synth. The ink tank gets hotter too.", Level: "How loud this part is.", Pan: "Places this part left or right.", "EG time": "How long each hit or note takes to fade.",
+  Speed: "How fast the modulation moves.", Depth: "How strong the modulation is. In the middle it does nothing.", play: "Starts or stops the pattern.", rec: "Turn on, press Play, then hit pads or keys. They land on the nearest step.", mrec: "Turn on and turn any knob while it plays. Press again to keep the movement in the pattern.",
+  undo: "Takes back the last change. Press it again to go further.", load: "Opens the .emx backup from your SD card.", save: "Saves a new .emx file for your SD card. Your backup is not changed.", exit: "Back to the full tool with Drive, Dice and the sidebar.", full: "Fills the whole screen. Esc leaves it.",
+  msteps: "The 16 keys switch steps on and off for the lit pad.", maccent: "The 16 keys choose which steps are played louder.", mkeys: "The 16 keys become a keyboard for the lit synth.", mpattern: "The 16 keys choose a pattern. While playing, it changes at the end of the loop.", mute: "Silences the lit part. Preview only, it is not saved to the card.", solo: "Plays only the lit part. Preview only.",
+  "fAmp EG": "On: every hit fades with EG time. Off: it lasts as long as the step.", fRoll: "Repeats every hit quickly.", wAccent: "Lets this part follow the accented steps.", wSwing: "Lets this part follow the swing.", "fBPM sync": "Locks the modulation to the tempo.", "fSend part": "Sends the lit part through an effect.", live: "Turns the moves from Drive, Lattice, Overtone and Motion rec on or off." };
+const hintFor = f => HINT[f] || (/^p\d/.test(f) ? "Plays this part and selects it. All the knobs now belong to it." : /^mt/.test(f) ? "The shape of the modulation." : /^md/.test(f) ? "What the modulation moves." : /^ft/.test(f) ? "The kind of filter. LPF keeps the lows, HPF keeps the highs, BPF keeps the middle." : /^to/.test(f) ? "Which effect the lit part goes to." : /^ch/.test(f) ? "How the three effects feed each other." : /^b\d/.test(f) ? "Shows this bar on the 16 keys." : /^bank|^page/.test(f) ? "Which patterns the 16 keys show." : /^o[-+]/.test(f) ? "Moves the keyboard an octave." :
+  /^n\d/.test(f) ? { keys: "Plays this note.", pattern: "Chooses this pattern.", accent: "Makes this step louder.", steps: "Switches this step on or off." }[mode()] : /^s/.test(f) ? "Choose with the arrows, or open the list." : /^kfx/.test(f) ? "A control of this effect. It changes with the effect type." : /\.e[12]$/.test(f) ? "Shapes this oscillator. It changes with the oscillator type." : "");
+function endOfPass(s){ if(s.i === 0 && keep === 1) keep = 2; if(s.i !== s.n - 1) return; if(keep === 2){ keep = 0; printNow(); } if(nextSlot >= 0){ const n = nextSlot; nextSlot = -1; goSlot(n); } }
+function choosePattern(i){ if(playing && i !== slot){ nextSlot = i; say(label(i) + " starts at the end of this loop."); drawFront(); } else goSlot(i); }
+function motionButton(){
+  if(!motionRec){ motionRec = true; setLive(true); say("Turn any knob while the pattern plays. The movement repeats each loop. Press Motion rec again to keep it."); }
+  else { motionRec = false; if(!Object.keys(hand).length) say("Motion rec is off. No knob was moved."); else if(playing){ keep = 1; say("Keeping the movement at the end of the next loop…"); } else if(lastLoop) printNow(); else say("Press Play once, then Motion rec again, to keep the movement."); }
+  drawFront(); }
+const full = () => { try{ const r = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if(r) r.catch(() => {}); }catch(e){} };
+function setSimple(v, ask){ simple = v; document.body.classList.toggle("simple", v); try{ localStorage.setItem("unlimiter.emx1.simple", v ? "1" : ""); }catch(e){}
+  if(v){ if(ask) full(); say("Press Play. Then hit a pad and switch steps on or off with the 16 keys."); setView(true); } else { if(document.fullscreenElement) document.exitFullscreen().catch(() => {}); $("bar").append(ST); if(keyMode === "pattern") keyMode = "steps"; $("front").style.cssText = ""; draw(); } }
+let fitKey = "";
+function fit(){ if(!simple) return; const f = $("front"), w = innerWidth, h = innerHeight, tall = w < h || w < 640; document.body.classList.toggle("tall", tall); if(tall){ fitKey = ""; return; }
+  const key = w + "x" + h + ":" + f.offsetHeight; if(key === fitKey) return; let W = 1500; for(let i = 0; i < 2; i++){ f.style.width = W + "px"; W = clamp(w * f.offsetHeight / h, 1400, 2300); } f.style.width = W + "px";
+  const k = Math.min(w / W, h / f.offsetHeight); f.style.transform = "translate(" + (w - W * k) / 2 + "px," + (h - f.offsetHeight * k) / 2 + "px) scale(" + k + ")"; fitKey = w + "x" + h + ":" + f.offsetHeight; }
+addEventListener("resize", fit); document.addEventListener("fullscreenchange", () => { fitKey = ""; if(simple) drawFront(); });
+["pointerover", "focusin"].forEach(ev => $("front").addEventListener(ev, e => { if(!simple) return; const t = e.target.closest("[data-f]"), w = document.querySelector("#hint .what"); if(!t || !w) return; const k = t.classList.contains("knob"), text = t.dataset.h || hintFor(t.dataset.f); if(text) lastHint = w.textContent = (k ? t.getAttribute("aria-label") + ": " : "") + text; }));
 const ARC = (a, b) => { const p = t => { const r = (t * 270 - 225) * Math.PI / 180; return (24 + 20 * Math.cos(r)).toFixed(2) + " " + (24 + 20 * Math.sin(r)).toFixed(2); }; return "M" + p(a) + "A20 20 0 " + (Math.abs(b - a) * 270 > 180 ? 1 : 0) + (b >= a ? " 1 " : " 0 ") + p(b); };
 function knob(box, text, key, min, max, show, mid){
   const k = el("div", "knob"), out = el("b"); k.tabIndex = 0; k.dataset.f = "k" + key; k.setAttribute("role", "slider"); k.setAttribute("aria-label", text); k.setAttribute("aria-valuemin", min); k.setAttribute("aria-valuemax", max);
-  k.title = text + ": drag up or down, wheel, or arrow keys. Double-click to modulate it.";
+  k.title = simple ? "" : text + ": drag up or down, wheel, or arrow keys. Double-click to modulate it.";
   k.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="none" stroke="#2b1730" stroke-width="4" stroke-linecap="round" d="' + ARC(0, 1) + '"/><path class="v" fill="none" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="24" cy="28" rx="15" ry="14" fill="#0c2a20" opacity=".35"/><circle cx="24" cy="24" r="15.5" fill="url(#skirtG)"/><g class="p"><circle cx="24" cy="24" r="14" fill="none" stroke="#8a6494" stroke-width="2.4" stroke-dasharray="1.6 2.8"/></g><circle cx="24" cy="23.4" r="11" fill="url(#capG)"/><g class="p"><line x1="24" y1="9.5" x2="24" y2="19" stroke="#d9487d" stroke-width="2.8" stroke-linecap="round"/></g><circle class="q" r="3" fill="#fff" stroke="#8d1450" stroke-width="1.6"/></svg>';
   k.append(el("span", "", text), out); const [arc, dot] = [".v", ".q"].map(s => k.querySelector(s)), ptrs = k.querySelectorAll(".p"), norm = v => clamp((v - min) / (max - min), 0, 1);
   let was = null, live = null; const paint = () => { const v = Math.round(shown(key)), on = modOn && Drive && Drive.isModulated(key), q = on ? Q[key] : null; if(v === was && q === live) return; was = v; live = q;
@@ -342,20 +381,38 @@ function knob(box, text, key, min, max, show, mid){
   k.onpointerup = k.onpointercancel = () => { k.onpointermove = null; };
   k.addEventListener("wheel", e => { e.preventDefault(); remember(); go(shown(key) - Math.sign(e.deltaY) * (max - min > 60 ? 2 : 1)); }, { passive: false });
   k.onkeydown = e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key]; if(!d) return; e.preventDefault(); remember(); go(shown(key) + d); };
-  k.ondblclick = () => { if(Drive) addRoute(key); }; box.append(k); knobs[key] = paint; paint(); }
+  k.dataset.h = HINT[text] || ""; k.ondblclick = () => { if(simple){ remember(); const d = initPattern(), q = byKey.get(key); go(q ? d[q.off] : key === "bpm" ? 120 : key === "vol" ? 100 : 0); say(text + " is back to its starting value."); } else if(Drive) addRoute(key); }; box.append(k); knobs[key] = paint; paint(); }
 async function strike(i, note){ try{ if(!await audio()) return; await AC.resume(); if(!playing){ resolve(0); send(true); } node.port.postMessage({ hit: [i, note] }); env[i] = 1;
   if(recOn && playing && head){ const s = slotOf(Math.round(position())); edit(p => { if(i < 9) setStep(p, i, s, 1); else { p[noteByte(i - 9, s)] = note; p[gateByte(i - 9, s)] = 2; } }); } }catch(e){ say("Audio could not start: " + e.message); } }
 const homeNote = k => { const p = pat(); for(let i = 0; i < 128; i++) if(p[noteByte(k, i)] < 128) return p[noteByte(k, i)]; return 60; };
 function drawFront(){
   if(!front) return; const box = $("front"), p = pat(), focus = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.f : null, synth = isSynth(), k = synthIx(), o = synth ? SYNTH(k) : DRUM(part), n = pre(part); box.innerHTML = ""; knobs = {};
   [["7px","auto","auto","7px",35],["7px","7px","auto","auto",110],["auto","auto","7px","7px",70],["auto","7px","7px","auto",10]].forEach(([t, r, b, l, a]) => { const e = el("i", "screw"); Object.assign(e.style, { top: t, right: r, bottom: b, left: l }); e.style.setProperty("--a", a + "deg"); box.append(e); });
-  const crown = el("div"), plate = el("div", "", "Algorhyth-EM-X"), tank = el("div"), tiles = el("div"); crown.id = "crown"; plate.id = "plate"; tank.id = "tank"; tiles.id = "tiles"; plate.append(el("small", "", "by the Unlimiter")); tank.append(TK, vizSel); tank.classList.toggle("feed", !!vizNow); vizSel.className = ""; crown.append(plate, tank); box.append(crown, tiles);
+  const crown = el("div"), plate = el("div", "", "Algorhyth-EM-X"), tank = el("div"), tiles = el("div"); crown.id = "crown"; plate.id = "plate"; tank.id = "tank"; tiles.id = "tiles"; plate.append(el("small", "", "by the Unlimiter")); tank.append(TK, vizSel); tank.classList.toggle("feed", !!vizNow); vizSel.className = ""; crown.append(plate, tank);
+  if(simple){ const c = el("div", "corner"), add = (id, t, fn, off) => { const b = el("button", "", t); b.dataset.f = id; b.onclick = fn; b.disabled = !!off; c.append(b); };
+    add("load", "Load card", () => $("file").click()); add("save", "Save card", () => $("save").click(), !loaded); add("undo", "Undo", () => { $("undo").click(); say(undoStack.length ? "Taken back." : "Taken back. Nothing more to undo."); }, !undoStack.length); add("exit", "All tools", () => setSimple(false));
+    if(!document.fullscreenElement && document.fullscreenEnabled) add("full", "Full screen", full); if(Drive && Drive.state.matrix.length) add("live", modOn ? "Modulation on" : "Modulation off", () => { setLive(!modOn); drawFront(); }); crown.append(c); } box.append(crown, tiles);
   const deck = el("div", "deck"), sec = synth ? "sec-synth" : "sec-drum";
   const mod = (title, span, cls) => { const m = el("div", "mod " + (cls || sec)); m.style.gridColumn = "span " + span; if(title) m.append(el("h3", "", title)); deck.append(m); return m; }, kn = m => { const d = el("div", "kn"); m.append(d); return d; };
   const sws = m => { const d = el("div", "sw"); m.append(d); return d; }, btn = (d, id, text, on, fn, cls) => { const b = el("button", (cls || "") + (on ? " on" : ""), text); b.dataset.f = id; b.setAttribute("aria-pressed", !!on); b.onclick = fn; d.append(b); return b; };
-  const sel = (m, name, list, v, fn) => { const s = el("select"); options(s, list, v); s.setAttribute("aria-label", name); s.dataset.f = "s" + name; s.onchange = () => edit(q => fn(q, +s.value)); m.append(s); };
+  const sel = (m, name, list, v, fn) => { let step = null; if(simple){ const r = el("div", "pickr"); r.style.flex = "1"; m.append(r); m = r; step = d => { const b = el("button", "", d < 0 ? "◀" : "▶"); b.dataset.f = "s" + name + d; b.setAttribute("aria-label", (d < 0 ? "Previous " : "Next ") + name); b.onclick = () => edit(q => fn(q, (v + d + list.length) % list.length)); r.append(b); }; step(-1); } const s = el("select"); options(s, list, v); s.setAttribute("aria-label", name); s.dataset.f = "s" + name; s.onchange = () => edit(q => fn(q, +s.value)); m.append(s); if(step) step(1); };
   const bits = (off, mask, shift) => v => edit(q => { q[off] = (q[off] & ~mask) | (v << shift); }), sw = o + (synth ? 14 : 5), mo = o + (synth ? 16 : 6), bit = 1 << part;
   const flag = (d, text, off, mask) => btn(d, "f" + text, text, p[off] & mask, () => edit(q => { q[off] ^= mask; })), wflag = (d, text, at) => btn(d, "w" + text, text, word(p, at) & bit, () => edit(q => setWord(q, at, word(q, at) ^ bit)));
+  if(simple){ // twelve modules, never moving; a drum simply leaves the filter dark
+    const lcd = mod("", 3, "sec-fx"); lcd.id = "lcd"; const tx = el("div"); tx.id = "lcdText"; tx.append(el("span"), el("span")); lcd.append(CV, tx);
+    const tr = mod("Transport", 3, "sec-fx"), tg = el("div", "trans"); tr.append(tg); btn(tg, "play", playing ? "Stop" : "Play", playing, () => toggle().then(drawFront)); btn(tg, "rec", "Record", recOn, () => { recOn = !recOn; drawFront(); say(recOn ? "Record is on. Press Play and hit pads or keys: they land on the nearest step." : "Record is off."); }, "rec"); btn(tg, "mrec", "Motion rec", motionRec, motionButton, "rec");
+    const pt = mod("Pattern", 6, "sec-fx"), row = el("div"); row.className = "duo"; pt.append(row); const pk = el("div", "kn"), ps = el("div"); row.append(pk, ps); knob(pk, "Volume", "vol", 0, 127); knob(pk, "Tempo", "bpm", 20, 300); knob(pk, "Swing", "swing", 0, 25, v => 50 + v + "%"); knob(pk, "Accent", synth ? "acc.s" : "acc.d", 0, 127);
+    sel(ps, "Pattern length", ["1 bar", "2 bars", "3 bars", "4 bars", "5 bars", "6 bars", "7 bars", "8 bars"], bars(p) - 1, (q, v) => q[11] = (q[11] & ~7) | v); sel(ps, "Roll speed", ["Roll: 2 hits", "Roll: 3 hits", "Roll: 4 hits"], rollN(p) - 2, (q, v) => q[11] = (q[11] & ~0xc0) | (v << 6));
+    const os = mod(partName(part) + " oscillator", 3), t = p[o + 2] & 15, or = el("div", "sels"); os.append(or); if(synth) sel(or, "Oscillator type", OSC, t, (q, v) => q[o + 2] = v); else sel(or, "Drum sound", DRUM_WAVES, p[o], (q, v) => q[o] = v);
+    const d = kn(os); if(synth){ knob(d, OSC_EDIT[t][0], n + "e1", 0, 127); knob(d, OSC_EDIT[t][1], n + "e2", 0, 127); knob(d, "Glide", n + "glide", 0, 127); knob(d, "Tune", n + "tune", 0, 101, v => (v > 50 ? "+" : "") + (v - 50), 1); } else knob(d, "Pitch", n + "pit", 0, 127, signed, 1);
+    if(synth && t >= 13) sel(or, "PCM wave", SYNTH_WAVES, p[o], (q, v) => q[o] = v);
+    const fl = mod(synth ? "Filter" : "Filter (synths only)", 3), fk = kn(fl), fo = synth ? n : "s1."; [["Cutoff", "cut"], ["Resonance", "res"], ["EG int", "egi", signed, 1], ["Drive", "drv"]].forEach(([l, f, sh, c]) => knob(fk, l, fo + f, 0, 127, sh, c)); const fs = sws(fl); FILTERS.forEach((t, i) => { const b = btn(fs, "ft" + i, t, synth && (p[o + 6] & 3) === i, () => edit(q => { q[o + 6] = i; })); b.disabled = !synth; }); if(!synth) fk.querySelectorAll(".knob").forEach(e => { e.classList.add("none"); e.tabIndex = -1; e.setAttribute("aria-disabled", "true"); });
+    const am = mod("Amp", 3), ak = kn(am); knob(ak, "Level", n + "lvl", 0, 127); knob(ak, "Pan", n + "pan", 0, 127, signed, 1); knob(ak, "EG time", n + "eg", 0, 127); const as = sws(am); flag(as, "Amp EG", sw, 16); flag(as, "Roll", sw, 8); wflag(as, "Accent", 22); wflag(as, "Swing", 18);
+    const md = mod("Modulation", 3), mk = kn(md); knob(mk, "Speed", n + "mspd", 0, 127); knob(mk, "Depth", n + "mdep", 0, 127, signed, 1); flag(mk, "BPM sync", mo, 128).style.alignSelf = "center"; const dst = synth ? [0,1,2,3,4,5] : [0,4,5]; const m1 = el("div", "sels"); md.append(m1); m1.style.marginTop = "8px";
+    sel(m1, "Shape", MODTYPES, Math.min(4, (p[mo] >> 4) & 7), (q, v) => q[mo] = (q[mo] & ~0x70) | (v << 4)); sel(m1, "Moves", dst.map(i => DESTS[i]), Math.max(0, dst.indexOf(p[mo] & 7)), (q, v) => q[mo] = (q[mo] & ~7) | dst[v]);
+    [0, 1, 2].forEach(i => { const m = mod("Effect " + (i + 1), 3, "sec-fx"), at = FX(i), ft = p[at] & 15, f = "fx" + (i + 1); sel(m, "Effect " + (i + 1) + " type", FXN, ft, (q, v) => q[at] = v); const x = kn(m); knob(x, FX_EDIT[ft][0], f + ".e1", 0, 127); knob(x, FX_EDIT[ft][1], f + ".e2", 0, 127); });
+    const rt = mod(partName(part) + " to effects", 3), r1 = sws(rt); r1.style.marginTop = "2px"; flag(r1, "Send part", sw, 4); const r2 = sws(rt); [0, 1, 2].forEach(i => btn(r2, "to" + i, "Effect " + (i + 1), Math.min(2, p[sw] & 3) === i, () => bits(sw, 3, 0)(i))); const r3 = el("div"); r3.style.marginTop = "8px"; rt.append(r3); sel(r3, "Effect chain", CHAINS, p[12] & 3, (q, v) => q[12] = v);
+  } else {
   // display, transport, pattern
   const lcd = mod("", 5, "sec-fx"); lcd.id = "lcd"; const tx = el("div"); tx.id = "lcdText"; tx.append(el("span"), el("span")); lcd.append(CV, tx);
   const tr = mod("Transport", 4, "sec-fx"), tg = el("div", "trans"); tr.append(tg);
@@ -374,6 +431,7 @@ function drawFront(){
   const fx = mod("Effects", 6, "sec-fx"), f1 = sws(fx); f1.style.margin = "0 0 8px"; [0, 1, 2].forEach(i => btn(f1, "fx" + i, "Edit FX" + (i + 1), fxTab === i, () => { fxTab = i; drawFront(); }));
   const at = FX(fxTab), ft = p[at] & 15; sel(fx, "Effect type", FXN, ft, (q, v) => q[at] = v); const fk2 = kn(fx); knob(fk2, FX_EDIT[ft][0], "fx" + (fxTab + 1) + ".e1", 0, 127); knob(fk2, FX_EDIT[ft][1], "fx" + (fxTab + 1) + ".e2", 0, 127);
   const f2 = sws(fx); flag(f2, "Send part", sw, 4); [0, 1, 2].forEach(i => btn(f2, "to" + i, "to FX" + (i + 1), Math.min(2, p[sw] & 3) === i, () => bits(sw, 3, 0)(i))); const f3 = sws(fx); CHAINS.forEach((t, i) => btn(f3, "ch" + i, t, (p[12] & 3) === i, () => edit(q => { q[12] = i; })));
+  }
   box.append(deck);
   // pads
   const pads = el("div"); pads.id = "pads"; const quiet = silent();
@@ -381,17 +439,20 @@ function drawFront(){
     const fire = () => { const note = i < 9 ? 60 : homeNote(i - 9); if(part !== i){ part = i; followNotes(); draw(); } strike(i, note); }; b.onpointerdown = e => { if(!e.button) fire(); }; b.onclick = e => { if(e.detail === 0) fire(); }; pads.append(b); }
   box.append(pads);
   // step keys
-  const ms = el("div", "modes " + sec); [["steps", "Steps"], ["accent", "Accents"], ["keys", "Keyboard"]].forEach(([m, t]) => { if(m === "keys" && !synth) return; btn(ms, "m" + m, t, mode() === m, () => { keyMode = m; drawFront(); shownPat = null; paintHead(headSlot); }); });
+  const ms = el("div", "modes " + sec); [["steps", "Steps"], ["accent", "Accents"], ["keys", "Keyboard"]].forEach(([m, t]) => { if(m === "keys" && !synth && !simple) return; const mb = btn(ms, "m" + m, t, mode() === m, () => { keyMode = m; drawFront(); shownPat = null; paintHead(headSlot); }); if(m === "keys" && !synth) mb.disabled = true; });
+  btn(ms, "mpattern", "Patterns", mode() === "pattern", () => { keyMode = "pattern"; patPage = (nextSlot >= 0 ? nextSlot : slot) >> 4; drawFront(); });
   btn(ms, "mute", "Mute", mutes.has(part), () => { mutes.has(part) ? mutes.delete(part) : mutes.add(part); draw(); }); btn(ms, "solo", "Solo", solos.has(part), () => { solos.has(part) ? solos.delete(part) : solos.add(part); draw(); });
-  if(mode() === "keys"){ btn(ms, "o-", "Octave −", false, () => { octave = clamp(octave - 1, 0, 8); draw(); }); btn(ms, "o+", "Octave +", false, () => { octave = clamp(octave + 1, 0, 8); draw(); }); }
+  if(mode() === "pattern"){ [0, 1, 2, 3].forEach(b => btn(ms, "bank" + b, "Bank " + "ABCD"[b], patPage >> 2 === b, () => { patPage = b * 4 + (patPage & 3); drawFront(); })); [0, 1, 2, 3].forEach(b => btn(ms, "page" + b, b * 16 + 1 + "–" + (b * 16 + 16), (patPage & 3) === b, () => { patPage = (patPage & 12) + b; drawFront(); })); }
+  else if(mode() === "keys"){ btn(ms, "o-", "Octave −", false, () => { octave = clamp(octave - 1, 0, 8); draw(); }); btn(ms, "o+", "Octave +", false, () => { octave = clamp(octave + 1, 0, 8); draw(); }); }
   else for(let b = 0; b < bars(p); b++){ const t = btn(ms, "b" + b, "Bar " + (b + 1), b === bar, () => { bar = b; draw(); }); t.dataset.b = b; }
   const keys = el("div", sec); keys.id = "keys"; const A = ACC[synth ? 1 : 0];
   for(let i = 0; i < 16; i++){ const b = el("button"), s = bar * 16 + i; b.dataset.f = "n" + i;
+    if(mode() === "pattern"){ const x = patPage * 16 + i; b.className = "stepkey" + (i % 4 ? "" : " q") + (x === slot ? " on" : "") + (x === nextSlot ? " wait" : ""); b.setAttribute("aria-label", "Pattern " + label(x)); b.append(el("i"), el("span", "", label(x)), el("small", "", str(block(image, x), 0, 8).trim())); b.onclick = () => choosePattern(x); keys.append(b); continue; }
     if(mode() === "keys"){ const note = Math.min(127, 12 * (octave + 1) + i), sharp = NOTES[note % 12].length > 1; b.className = "stepkey" + (sharp ? " sharp" : " q"); b.append(el("i"), el("span", "", noteName(note))); b.onpointerdown = e => { if(!e.button) strike(part, note); }; b.onclick = e => { if(e.detail === 0) strike(part, note); }; keys.append(b); continue; }
     const acc = mode() === "accent", get = acc ? q => (q[A + 2 + (s >> 3)] >> (s & 7)) & 1 : synth ? q => q[noteByte(k, s)] < 128 : q => getStep(q, part, s), on = !!get(p);
     b.className = "stepkey" + (i % 4 ? "" : " q") + (on ? " on" : "") + (i >= lastStep(p) ? " off" : ""); b.dataset.s = s; b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", "Step " + (i + 1)); b.append(el("i"), el("span", "", synth && !acc && on ? noteName(p[noteByte(k, s)]) : i + 1));
     b.onclick = () => edit(q => { if(acc) q[A + 2 + (s >> 3)] ^= 1 << (s & 7); else if(synth) q[noteByte(k, s)] ^= 128; else setStep(q, part, s, !getStep(q, part, s)); }); cells.push({ c: b, f: get, s, on }); keys.append(b); }
-  box.append(ms, keys); if(focus){ const f = [...box.querySelectorAll("[data-f]")].find(e => e.dataset.f === focus); if(f) f.focus({ preventScroll: true }); } }
+  box.append(ms, keys); if(simple){ const h = el("div"); h.id = "hint"; h.append(ST, el("span", "what", lastHint)); box.append(h); fit(); } if(focus){ const f = [...box.querySelectorAll("[data-f]")].find(e => e.dataset.f === focus); if(f) f.focus({ preventScroll: true }); } }
 /* the ink tank: one drop per part, thrown up by its own hits; synth Drive makes the ink hotter */
 const TK = el("canvas"), INK = el("canvas"), TW = 240, TH = 36; INK.width = TW; INK.height = TH; TK.setAttribute("aria-hidden", "true"); const tkg = TK.getContext("2d"), tg2 = INK.getContext("2d"), tim = tg2.createImageData(TW, TH), rise = new Float32Array(14), CALM = matchMedia("(prefers-reduced-motion: reduce)").matches; let heat = 0;
 /* what the visualizer shows: a picture from the Rack or another tab, the incoming points, or the ink alone */
@@ -535,7 +596,7 @@ function wav(L, R){ const n = L.length, b = new DataView(new ArrayBuffer(44 + n 
   for(let i = 0; i < n; i++){ b.setInt16(44 + i * 4, clamp(L[i], -1, 1) * 32767, true); b.setInt16(46 + i * 4, clamp(R[i], -1, 1) * 32767, true); } return b.buffer; }
 function loadImage(data, name, sure){
   if(!isEmx(data)){ say(name + " is not an EMX-1 card file (" + data.length + " bytes, expected " + SIZE + "). Nothing changed."); return; }
-  if(dirty && !sure){ say("Loading " + name + " replaces your unsaved edits. "); const go = el("button", "", "Load anyway"); go.onclick = () => loadImage(data, name, true); $("status").append(go); return; }
+  if(dirty && !sure){ say("Loading " + name + " replaces your unsaved edits. "); const go = el("button", "", "Load anyway"); go.onclick = () => loadImage(data, name, true); ST.append(go); return; }
   image = data; loaded = true; fileName = name; slot = 0; bar = 0; dirty = false; hand = {}; undoStack.length = 0; lastLoop = null; pass = []; followNotes(); $("save").disabled = false; say(name + " loaded. Saving keeps songs and everything you do not edit."); drawSlots(); draw(); }
 async function openFile(f){ if(!f) return; say("Reading " + f.name + "…"); try{ loadImage(new Uint8Array(await f.arrayBuffer()), f.name); }catch(e){ say("Could not load " + f.name + ": " + e.message); } }
 $("file").onchange = e => { const f = e.target.files[0]; openFile(f).then(() => { e.target.value = ""; }); };
@@ -548,7 +609,7 @@ $("wav").onclick = () => { let p = pat().slice(), what = "the pattern"; if(movin
 
 /* ============================ buttons ============================ */
 $("undo").onclick = () => { const u = undoStack.pop(); if(!u) return; slot = u.slot; block(image, slot).set(u.data); drawSlots(); draw(); };
-$("play").onclick = toggle; $("live").onclick = () => setLive(!modOn); $("view").onclick = () => setView(!front); $("print").onclick = printNow;
+$("play").onclick = toggle; $("live").onclick = () => setLive(!modOn); $("view").onclick = () => setView(!front); $("simple").onclick = () => setSimple(true, true); $("print").onclick = printNow;
 $("slot").onchange = e => { slot = +e.target.value; bar = 0; pass = []; lastLoop = null; hand = {}; followNotes(); draw(); };
 $("name").oninput = e => { edit(p => { const n = e.target.value.replace(/[^\x20-\x7e]/g, "").padEnd(8).slice(0, 8); for(let i = 0; i < 8; i++) p[i] = n.charCodeAt(i); }, false); drawSlots(); };
 $("bpm").onchange = e => edit(p => setTempo(p, +e.target.value || 120)); $("bars").onchange = e => edit(p => p[11] = (p[11] & ~7) | +e.target.value); $("beat").onchange = e => edit(p => p[11] = (p[11] & ~0x30) | (+e.target.value << 4));
@@ -563,9 +624,9 @@ function frame(now){
   while(AC && queue.length && queue[0].t <= AC.currentTime){ head = queue.shift(); head.fired.forEach((f, i) => { if(f) env[i] = 1; }); paintHead(head.slot); }
   for(let i = 0; i < 14; i++) env[i] *= Math.exp(-dt * 7);
   if(playing && head && Drive && !hostDrive && $("clock").value === "pattern"){ const c = Drive.state.clock; if(!Drive.state.midi.clockOk){ c.bpm = head.bpm; c.beats = beatsNow(); } }
-  const list = lastList = resolve(dt); vizNow = feed(); if(playing) send(); paintLive(); picture(list); if(now - slow > 80){ slow = now; paintRows(); } paintFront(); if(Drive) Drive.pushFrame(CV); requestAnimationFrame(frame); }
+  const list = lastList = resolve(dt); vizNow = feed(); if(master) master.gain.setTargetAtTime(Math.pow(P.vol / 100, 1.5), AC.currentTime, .02); if(playing) send(); paintLive(); picture(list); if(now - slow > 80){ slow = now; paintRows(); } paintFront(); if(Drive) Drive.pushFrame(CV); requestAnimationFrame(frame); }
 window.EMX1 = { P, Q: () => Q, OPT, engine: E, livePattern: () => livePat, pattern: pat, lastLoop: () => lastLoop, head: () => head, printNow, points: PS };
-buildRig(); buildViz(); buildSources(); setView(front); setInterval(sources, 1000); setLive(true); drawSlots(); followNotes(); draw(); requestAnimationFrame(frame);
+buildRig(); buildViz(); buildSources(); setView(front); { let on = false; try{ on = localStorage.getItem("unlimiter.emx1.simple") === "1"; }catch(e){} if(on || /[?&]simple\b/.test(location.search)) setSimple(true); } setInterval(sources, 1000); setLive(true); drawSlots(); followNotes(); draw(); requestAnimationFrame(frame);
 </script>
 </body>
 </html>

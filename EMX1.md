@@ -37,6 +37,17 @@ Korg's. In the ink tank, one drop per part jumps with its hits: pink for drums, 
 - **Record**: while playing, pads and keys are written to the nearest step.
 - **Motion rec**: while playing, knob movement is kept per step and repeats each loop until you Print or clear it. The knob's stored value is not changed.
 
+## Simple mode
+
+One full-screen panel for people who know the hardware: no sidebar, tabs or scrolling (*Simple mode* in the header, or
+`emx1.html?simple`). It scales to any landscape screen, and every control stays in the same place for all 14 parts.
+
+- All three effects show at once, arrows step through every list, and the 16 keys also choose patterns. While playing, a new pattern starts at the end of the loop.
+- **Motion rec** is one button: on to record, off to keep. It prints by itself after one clean loop.
+- The strip at the bottom explains whatever you point at. Double-click a knob to reset it.
+- **Volume** is for listening only and is not saved to the card.
+- Drive routes and points set up in the full tool keep working; a *Modulation* button appears when there are any.
+
 ## Visualizer
 
 The window at the top of the panel shows a live picture under the ink: Lattice or Overtone open in another tab
