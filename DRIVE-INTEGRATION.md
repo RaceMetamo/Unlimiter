@@ -25,6 +25,7 @@ tenth tool works like the first.
 | galaxy (Starfold) | yes | only `live` schema entries are registered; shape, counts and seeds rebuild the galaxy and stay out |
 | arbor | yes | structural parameters (seed, heights, angles, counts, leaf placement, forest) regrow the tree and are kept out of the matrix; wind, grow, autumn, leaf amount, flowers, falling leaves, light and camera are uniforms and all modulate |
 | carrier | yes | every continuous sound, tunnel and post parameter is a target; voices, algorithms, styles, scale, root and the screen size are switches (pages and Dice), not Drive. Publishes `carrier.*` (each track's level, energy, hit pulse, combo, evolve) and `fm1.*` (mod, bend, pressure) as sources, and drives Drive's internal clock from its own tempo |
+| emx1 | yes | `P` is the pattern's own bytes plus the movement settings; Drive offsets reach the voice as per-byte deltas. Publishes `emx.*`; its tempo leads Drive's clock, or follows it |
 | phylo-lsystem | — | no modulation; its own mic envelope; script is one IIFE, so a host can't reach it |
 | tbg-facade | — | no modulation; its own mic envelope; script is one IIFE |
 

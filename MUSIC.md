@@ -91,6 +91,9 @@ A Rack **field** cable (Vision motion, Rewind's mosh field) stirs the fluid too.
 same browser. Lattice now sends its points over `unlimiter-link.js` — only while a
 tab is listening, 256 points at 20 fps. *Listen to* picks the sender.
 
+**To the EMX-1.** While `emx1.html` is open in another tab, Overtone sends it each step's notes over
+`unlimiter-link.js` (`sendNotes`); muted tracks send nothing. See EMX1.md.
+
 ## Synths — evolving wavetables
 
 Bass, lead and pad play a 6-step wavetable: sine → triangle → saw → square → vox

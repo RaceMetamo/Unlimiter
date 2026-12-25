@@ -14,6 +14,8 @@
    sender:    UnlimiterLink.sendPoints("lattice", frame)   // call every frame; it throttles
    receiver:  UnlimiterLink.listen(name => …, (name, frame) => …)
               UnlimiterLink.senders()   // [{name, count, age}]
+   notes:     UnlimiterLink.sendNotes("overtone", step, bar, bpm, notes)
+              UnlimiterLink.listenNotes((name, msg) => …)   // call listen() too, it asks for traffic
    ============================================================ */
 (function(global){
 "use strict";
@@ -24,7 +26,7 @@ const hasBC = typeof BroadcastChannel !== "undefined";
 const bc = hasBC ? new BroadcastChannel(CH) : null;
 let lastWant = 0, lastSend = {}, wantTimer = 0;
 const seen = new Map();         // name -> {count, t, frame}
-let onFrame = null, onSender = null;
+let onFrame = null, onSender = null, onNotes = null;
 
 if(bc) bc.onmessage = e => {
   const m = e.data;
@@ -37,7 +39,9 @@ if(bc) bc.onmessage = e => {
     seen.set(m.name, { count: m.count, t: performance.now(), frame: f });
     if(isNew && onSender) onSender(m.name);
     if(onFrame) onFrame(m.name, f);
+    return;
   }
+  if(m.k === "notes" && m.name && onNotes) onNotes(m.name, m);
 };
 
 function toFrame(m, f){
@@ -90,6 +94,14 @@ function listen(senderCb, frameCb){
   const want = () => { try{ bc.postMessage({ k: "want" }); }catch(e){} };
   want(); wantTimer = setInterval(want, 2000);
 }
+/* notes: one message per 16th step, sent when the step is composed. notes = [{part, midi, notes?, vel, dur}],
+   dur in beats; an empty list means the step is silent, so a listener can clear it. */
+function sendNotes(name, step, bar, bpm, notes){
+  if(!bc || performance.now() - lastWant > 5000) return false;
+  try{ bc.postMessage({ k: "notes", name, step, bar, bpm, notes }); }catch(e){ return false; }
+  return true;
+}
+function listenNotes(cb){ onNotes = cb || null; }
 function senders(){
   const now = performance.now(), out = [];
   seen.forEach((v, k) => out.push({ name: k, count: v.count, age: (now - v.t) / 1000 }));
@@ -100,5 +112,5 @@ function latest(name){
   return v && performance.now() - v.t < 1500 ? v.frame : null;
 }
 
-global.UnlimiterLink = { version: VERSION, available: !!bc, sendPoints, listen, senders, latest };
+global.UnlimiterLink = { version: VERSION, available: !!bc, sendPoints, listen, senders, latest, sendNotes, listenNotes };
 })(typeof window !== "undefined" ? window : globalThis);

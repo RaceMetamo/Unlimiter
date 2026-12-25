@@ -24,6 +24,7 @@ internally, which until now never left its iframe except as a picture of itself.
 | arbor | `out` image · `nodes` points (every branch as a polyline: `offsets` + `parents`, tangent = growth direction, size = girth, colour = bark) · `leaves` points (tangent = the way the leaf points) out; `plant` points in | all normalised to a unit-ish radius around the tree, y up. `plant` stands one tree on each point — a flat cloud (all z the same) lays out on x/y, a real 3D cloud on x/z |
 | flag | `out` image · `flag` image (the flat flag) · `cloth` points (the cloth grid in 3D, colour = the printed flag) out | `cloth` follows the simulation live, y up, normalised around the pole |
 | carrier | `out` image · `notes` points out | every note in flight as a uv point where it is on screen, coloured by its track; the notes to hit have size 3, the scenery size 1 |
+| emx1 | `out` image · `notes` points (every note and hit in the loop, uv: x = step; size 3 while sounding) out; `points` in | points in write notes for one synth and/or the drums, live, and publish `points.*` Drive sources |
 | anchor, phylo | — | next; ARCHITECTURE.md lists the seam in each |
 
 ---

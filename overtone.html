@@ -1022,7 +1022,10 @@ function tick(){
       if(!capture.steps.length){ capture.t0 = t; capture.bpm = bpm; }
       capture.steps.push({ t: t - capture.t0, Q: Object.assign({}, Q), spb });
     }
-    composer.step(Q, abs).forEach(ev0 => {
+    const composed = composer.step(Q, abs);
+    if(window.UnlimiterLink && UnlimiterLink.sendNotes) UnlimiterLink.sendNotes("overtone", ((abs % 16) + 16) % 16, Math.floor(abs / 16), bpm,
+      composed.filter(ev => audible(ev.part)).map(ev => ({ part: ev.part, midi: ev.midi, notes: ev.notes, vel: ev.vel, dur: ev.dur })));
+    composed.forEach(ev0 => {
       const j = (Math.random() - 0.5) * Q.humanize * 0.012;
       const vj = clamp(ev0.vel * (1 + (Math.random() - 0.5) * Q.humanize * 0.25), 0.05, 1);
       // rolls and ratchets: one step becomes 2–4 hits climbing to the beat
