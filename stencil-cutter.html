@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Stencil Cutter — The Unlimiter</title>
+<meta name="description" content="Turn a photo into a spray paint stencil and send it to the wall.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Work+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{--bg:#ffd21f;--ink:#17120a;--hot:#e0195f;--soft:#f2bd00;color-scheme:light;margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Work Sans",system-ui,sans-serif;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}
+main{max-width:1160px;margin:auto;padding:16px;display:grid;gap:16px 28px}
+h1{font:400 34px/1.05 "Bowlby One",Impact,sans-serif;margin:0}
+h2{font-size:16px;margin:0 0 6px}
+p{margin:0}
+#stage{position:relative;background:var(--ink);display:grid;place-items:center;touch-action:none;cursor:grab}
+#stage:active{cursor:grabbing}
+canvas{display:block;width:100%;height:auto;max-height:66vh;object-fit:contain}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button,.pick{min-height:44px;padding:8px 14px;border:2px solid var(--ink);background:none;color:var(--ink);font:600 16px/1.2 "Work Sans",system-ui,sans-serif;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button[aria-pressed=true],.pick{background:var(--ink);color:var(--bg)}
+.go{background:var(--hot);border-color:var(--hot);color:#fff}
+:focus-visible,.pick:focus-within{outline:3px solid var(--hot);outline-offset:2px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+i{width:16px;height:16px;border:1px solid #0006;display:block}
+.tools{display:grid;gap:18px;align-content:start}
+label.s{display:grid;grid-template-columns:7.5em 1fr;align-items:center;gap:10px;min-height:44px}
+input[type=range]{width:100%;accent-color:var(--hot);height:32px}
+input[type=text]{width:100%;min-height:44px;font:inherit;padding:8px 10px;border:2px solid var(--ink);background:#fff7d6;color:var(--ink);border-radius:4px}
+input[type=color]{width:52px;height:44px;padding:2px;border:2px solid var(--ink);background:none;border-radius:4px}
+.check{display:flex;gap:10px;align-items:center;min-height:44px}.check input{width:22px;height:22px;accent-color:var(--hot)}
+#msg{min-height:1.5em;font-weight:600}
+small{font-size:14px}
+.home{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:600}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}header{grid-column:1/-1}.left{position:sticky;top:16px;align-self:start}}
+</style></head><body><main>
+<header><a href="index.html" class="home">All tools</a><h1>Stencil cutter</h1><p>Turn a photo into spray paint layers.</p></header>
+<section class="left">
+<div class="row" style="margin-bottom:10px"><label class="pick">Choose or take a photo<input type="file" id="file" accept="image/*"></label><button id="spray">Watch it get sprayed</button></div>
+<div id="stage"><canvas id="cv" width="800" height="800" role="img" aria-label="Stencil preview. Drag to move the photo in the frame."></canvas></div>
+<div class="row" id="views" style="margin-top:10px"></div>
+<p id="msg" role="status">Sample picture. Drag to move it in the frame.</p>
+</section>
+<section class="tools">
+<div><h2>Frame</h2><div class="row" id="shapes"></div><label class="s">Zoom<input type="range" id="zoom" min="1" max="4" step=".02" value="1"></label></div>
+<div><h2>Layers</h2><div class="row" id="nums"></div>
+<label class="s">Simplify<input type="range" id="simple" min="1" max="9" step="1" value="3"></label>
+<label class="s">Contrast<input type="range" id="contrast" min=".6" max="2.2" step=".05" value="1.2"></label>
+<label class="check"><input type="checkbox" id="cut" checked>Leave the background out</label></div>
+<div><h2>Paint colours</h2><div class="row" id="sets"></div><div class="row" id="cols" style="margin-top:8px"></div></div>
+<div><h2>Name it</h2><div style="display:grid;gap:8px"><input type="text" id="name" maxlength="24" placeholder="Stencil name" aria-label="Stencil name"><input type="text" id="artist" maxlength="20" placeholder="Your tag" aria-label="Your tag"></div></div>
+<div id="saves"><div class="row"><button class="go" id="send">Send to the wall</button><button id="savepic">Save picture</button></div></div>
+<small>Your photo stays on your phone. Only the finished stencil, its name and your tag are sent. After a check it can appear on the <a href="https://stencil-wall.race-eb7.workers.dev/wall" style="color:inherit">public wall</a> and in the game. Send only pictures you have the right to share, and no pictures of people who have not agreed.</small>
+</section></main>
+<script>
+{
+// uploads, approval and the game's picture addresses live on this Cloudflare Worker, which only takes uploads from itself and racemetamo.github.io
+const WALL='https://stencil-wall.race-eb7.workers.dev';
+const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d');
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const SH={Square:[1,1],Tall:[3,4],Wide:[4,3]},LONG=512;
+// each set runs from light to dark, the order the layers are sprayed in
+const SETS={Photo:null,Neon:['#f7ff3c','#24e0ff','#ff2fa0','#6a21d9','#120a24'],Fire:['#fff3b0','#ffb400','#f2521b','#b3122e','#220a0a'],Chrome:['#ffffff','#c9d3da','#7d8d99','#2f6fd0','#0d1016'],Mono:['#ffffff','#bdbdbd','#808080','#454545','#0b0b0b']};
+let S={shape:'Square',zoom:1,x:0,y:0,n:4,simple:3,contrast:1.2,cut:true,set:'Photo',own:{},name:'',artist:''},view='done',photo=sample(),isSample=true,R=null,anim=0,timer=0;
+
+function sample(){const c=mk(900,900),g=c.getContext('2d');let q=g.createLinearGradient(0,0,0,900);q.addColorStop(0,'#cfe8ea');q.addColorStop(1,'#b9d6da');g.fillStyle=q;g.fillRect(0,0,900,900);
+ const blob=(f,p)=>{g.fillStyle=f;g.beginPath();p();g.fill()};q=g.createRadialGradient(360,340,60,460,500,460);q.addColorStop(0,'#ffc36b');q.addColorStop(.55,'#ef7d2a');q.addColorStop(1,'#8d2f14');
+ blob(q,()=>{g.moveTo(190,120);g.quadraticCurveTo(300,170,360,235);g.quadraticCurveTo(450,215,540,235);g.quadraticCurveTo(600,170,710,120);g.quadraticCurveTo(760,300,735,430);g.quadraticCurveTo(790,700,600,790);g.quadraticCurveTo(450,860,300,790);g.quadraticCurveTo(110,700,165,430);g.quadraticCurveTo(140,300,190,120)});
+ blob('#5b1a12',()=>{g.moveTo(222,180);g.lineTo(320,250);g.lineTo(215,330);g.closePath();g.moveTo(678,180);g.lineTo(580,250);g.lineTo(685,330)});
+ g.lineCap='round';g.strokeStyle='#2a0f0c';g.lineWidth=24;for(const [a,b,d,e] of [[450,250,450,330],[395,262,405,325],[505,262,495,325],[175,560,255,570],[180,630,262,622],[725,560,645,570],[720,630,638,622]]){g.beginPath();g.moveTo(a,b);g.lineTo(d,e);g.stroke()}
+ blob('#fff1d6',()=>{g.ellipse(390,650,95,75,0,0,7);g.ellipse(510,650,95,75,0,0,7)});
+ q=g.createLinearGradient(0,390,0,540);q.addColorStop(0,'#1c1030');q.addColorStop(.6,'#6a2bb8');q.addColorStop(1,'#ff4fa3');
+ blob(q,()=>{g.roundRect(205,395,215,145,40);g.roundRect(480,395,215,145,40);g.rect(410,420,80,24)});
+ g.strokeStyle='#fff';g.lineWidth=12;for(const x of [240,515]){g.beginPath();g.moveTo(x,470);g.lineTo(x+45,425);g.stroke()}
+ blob('#e0195f',()=>{g.moveTo(405,585);g.lineTo(495,585);g.lineTo(450,632);g.closePath()});g.strokeStyle='#2a0f0c';g.lineWidth=12;g.beginPath();g.moveTo(450,630);g.lineTo(450,675);g.moveTo(370,690);g.quadraticCurveTo(410,725,450,675);g.quadraticCurveTo(490,725,530,690);g.stroke();return c}
+
+const hex=c=>'#'+c.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+function blur(a,w,h,r){const t=new Float32Array(a.length),d=2*r+1;for(let y=0;y<h;y++){let s=0,o=y*w;for(let i=-r;i<=r;i++)s+=a[o+Math.max(0,Math.min(w-1,i))];for(let x=0;x<w;x++){t[o+x]=s/d;s+=a[o+Math.min(w-1,x+r+1)]-a[o+Math.max(0,x-r)]}}
+ for(let x=0;x<w;x++){let s=0;for(let i=-r;i<=r;i++)s+=t[Math.max(0,Math.min(h-1,i))*w+x];for(let y=0;y<h;y++){a[y*w+x]=s/d;s+=t[Math.min(h-1,y+r+1)*w+x]-t[Math.max(0,y-r)*w+x]}}return a}
+function frame(){const [a,b]=SH[S.shape],w=Math.round(LONG*Math.min(1,a/b)),h=Math.round(LONG*Math.min(1,b/a)),pw=photo.width,ph=photo.height,k=Math.max(w/pw,h/ph)*S.zoom,mx=(pw*k-w)/2,my=(ph*k-h)/2;
+ S.x=Math.max(-mx,Math.min(mx,S.x));S.y=Math.max(-my,Math.min(my,S.y));const c=mk(w,h),g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(photo,S.x-mx,S.y-my,pw*k,ph*k);return c}
+function cutLayers(){const c=frame(),w=c.width,h=c.height,N=w*h,d=c.getContext('2d').getImageData(0,0,w,h).data,ch=[0,1,2].map(k=>{const a=new Float32Array(N);for(let i=0;i<N;i++)a[i]=d[i*4+k];return a});
+ // contrast, a little extra colour, then a light blur so grain does not become specks
+ for(let i=0;i<N;i++){const l=.3*ch[0][i]+.59*ch[1][i]+.11*ch[2][i];for(let k=0;k<3;k++)ch[k][i]=Math.max(0,Math.min(255,(l+(ch[k][i]-l)*1.25-128)*S.contrast+128))}
+ for(const a of ch){blur(a,w,h,1);if(S.simple>3)blur(a,w,h,S.simple>>1)}
+ // group the colours; distance counts light and dark more than hue
+ const F=new Float32Array(N*3);for(let i=0;i<N;i++){const r=ch[0][i],g=ch[1][i],b=ch[2][i];F[i*3]=(.3*r+.59*g+.11*b)*1.5;F[i*3+1]=(r-g)*.6;F[i*3+2]=(b-g)*.45}
+ const K=S.n+(S.cut?1:0),st=Math.max(1,Math.floor(N/6000)),P=[];for(let i=Math.floor(st/2);i<N;i+=st)P.push(i);
+ const dist=(i,m)=>{const a=F[i*3]-m[0],b=F[i*3+1]-m[1],e=F[i*3+2]-m[2];return a*a+b*b+e*e};
+ let M=[[F[0],F[1],F[2]]];while(M.length<K){let best=-1,bi=P[0],cap=P.map(i=>Math.min(...M.map(m=>dist(i,m)))),so=[...cap].sort((a,b)=>a-b),lim=so[Math.floor(so.length*.97)];P.forEach((i,j)=>{if(cap[j]<=lim&&cap[j]>best){best=cap[j];bi=i}});M.push([F[bi*3],F[bi*3+1],F[bi*3+2]])}
+ const near=i=>{let b=0,v=1e12;for(let k=0;k<K;k++){const q=dist(i,M[k]);if(q<v){v=q;b=k}}return b};
+ for(let t=0;t<14;t++){const s=M.map(()=>[0,0,0,0]);for(const i of P){const q=s[near(i)];q[0]+=F[i*3];q[1]+=F[i*3+1];q[2]+=F[i*3+2];q[3]++}M=M.map((m,k)=>s[k][3]?[s[k][0]/s[k][3],s[k][1]/s[k][3],s[k][2]/s[k][3]]:m)}
+ let L=new Uint8Array(N);for(let i=0;i<N;i++)L[i]=near(i);
+ // round the shapes off so a real card could hold together
+ const r=Math.max(1,Math.round(S.simple*.8)),top=new Float32Array(N).fill(-1),L2=new Uint8Array(N);for(let k=0;k<K;k++){const a=new Float32Array(N);for(let i=0;i<N;i++)a[i]=L[i]===k?1:0;blur(blur(a,w,h,r),w,h,r);for(let i=0;i<N;i++)if(a[i]>top[i]){top[i]=a[i];L2[i]=k}}L=L2;
+ const min=30+S.simple*S.simple*9,seen=new Uint8Array(N),q=new Int32Array(N);for(let s=0;s<N;s++){if(seen[s])continue;let a=0,z=1,nb=-1;const k=L[s];q[0]=s;seen[s]=1;while(a<z){const i=q[a++],x=i%w;for(const j of [x?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=N)continue;if(L[j]!==k){if(nb<0)nb=L[j]}else if(!seen[j]){seen[j]=1;q[z++]=j}}}if(z<min&&nb>=0)for(let i=0;i<z;i++)L[q[i]]=nb}
+ let bg=-1;if(S.cut){const n=new Array(K).fill(0);for(let x=0;x<w;x++){n[L[x]]++;n[L[N-1-x]]+=.4}for(let y=0;y<h;y++){n[L[y*w]]++;n[L[y*w+w-1]]++}bg=n.indexOf(Math.max(...n))}
+ const sum=M.map(()=>[0,0,0,0]);for(let i=0;i<N;i++){const s=sum[L[i]];s[0]+=ch[0][i];s[1]+=ch[1][i];s[2]+=ch[2][i];s[3]++}
+ const ks=sum.map((s,k)=>({k,n:s[3],c:s.slice(0,3).map(v=>v/(s[3]||1))})).filter(o=>o.k!==bg&&o.n>N*.0008).map(o=>({...o,l:.3*o.c[0]+.59*o.c[1]+.11*o.c[2]})).sort((a,b)=>b.l-a.l);
+ // every layer reaches a little under the next one, so no wall shows between colours
+ R={w,h,frame:c,layers:ks.map((o,j)=>{const m=new Uint8Array(N);for(let i=0;i<N;i++)if(L[i]===o.k)m[i]=1;const dark=new Set(ks.slice(j+1).map(p=>p.k));for(let t=0;t<2;t++){const p=m.slice();for(let i=0;i<N;i++)if(!p[i]&&dark.has(L[i])){const x=i%w;if((x&&p[i-1])||(x<w-1&&p[i+1])||p[i-w]||p[i+w])m[i]=1}}
+  const c=mk(w,h),g=c.getContext('2d'),im=g.createImageData(w,h);for(let i=0;i<N;i++){im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=255;im.data[i*4+3]=m[i]?255:0}g.putImageData(im,0,0);return{mask:c,photo:hex(o.c)}})}}
+const colour=j=>{if(S.own[j])return S.own[j];const s=SETS[S.set],n=R.layers.length;return s?s[n<2?s.length-1:Math.round(j*(s.length-1)/(n-1))]:R.layers[j].photo};
+
+const rnd=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(77);
+const wall=(()=>{const c=mk(800,800),g=c.getContext('2d');g.fillStyle='#b9b2a6';g.fillRect(0,0,800,800);for(let i=0;i<260;i++){g.fillStyle=rnd()<.5?'rgba(255,255,255,.035)':'rgba(60,45,30,.035)';g.beginPath();g.ellipse(rnd()*800,rnd()*800,20+rnd()*110,14+rnd()*70,rnd()*3,0,7);g.fill()}for(let i=0;i<9000;i++){g.fillStyle=rnd()<.5?'rgba(255,255,255,.16)':'rgba(40,30,20,.16)';g.fillRect(rnd()*800,rnd()*800,1.5,1.5)}return c})();
+const grain=(()=>{const c=mk(800,800),g=c.getContext('2d'),im=g.createImageData(800,800);for(let i=0;i<640000;i++)im.data[i*4+3]=205+rnd()*50;g.putImageData(im,0,0);return c})();
+function tint(m,col,w,h,soft){const c=mk(w,h),g=c.getContext('2d');if(soft)g.filter=`blur(${soft}px)`;g.drawImage(m,0,0,w,h);g.filter='none';g.globalCompositeOperation='source-in';g.fillStyle=col;g.fillRect(0,0,w,h);return c}
+function painted(j,w,h,part){const c=tint(R.layers[j].mask,colour(j),w,h,.8),g=c.getContext('2d');g.globalCompositeOperation='destination-in';g.drawImage(grain,0,0);if(part<1){const y=part*(h+160)-80,q=g.createLinearGradient(0,y-80,0,y+80);q.addColorStop(0,'#000');q.addColorStop(1,'transparent');g.fillStyle=q;g.fillRect(0,0,w,h)}return c}
+function art(g,w,h,upto=99){g.drawImage(wall,0,0);R.layers.forEach((_,j)=>{const p=Math.min(1,upto-j);if(p<=0)return;g.globalAlpha=.16*p;g.drawImage(tint(R.layers[j].mask,colour(j),w,h,9),0,0);g.globalAlpha=1;g.drawImage(painted(j,w,h,p),0,0)})}
+function draw(upto){if(!R)return;const k=800/LONG,w=Math.round(R.w*k),h=Math.round(R.h*k);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+ if(view==='photo'){cx.drawImage(R.frame,0,0,w,h)}else if(view==='done')art(cx,w,h,upto);else{const j=+view;art(cx,w,h,j);const card=mk(w,h),g=card.getContext('2d');g.fillStyle='#c79a5b';g.fillRect(0,0,w,h);g.globalCompositeOperation='destination-out';g.drawImage(R.layers[j].mask,0,0,w,h);cx.save();cx.shadowColor='#0008';cx.shadowBlur=10;cx.shadowOffsetY=4;cx.drawImage(card,0,0);cx.restore();cx.globalAlpha=.3;cx.drawImage(tint(R.layers[j].mask,colour(j),w,h),0,0);cx.globalAlpha=1}}
+function btns(id,list,on,fn){$(id).replaceChildren(...list.map(([v,t,c])=>{const b=document.createElement('button');b.type='button';if(c){const i=document.createElement('i');i.style.background=c;b.append(i)}b.append(t);b.setAttribute('aria-pressed',on===v);b.onclick=()=>fn(v);return b}))}
+function ui(){const n=R.layers.length;if(+view>=n)view='done';btns('views',[['done','Finished'],...R.layers.map((_,j)=>[String(j),'Layer '+(j+1),colour(j)]),['photo','Photo']],view,v=>{stop();view=v;ui();draw()});
+ btns('shapes',Object.keys(SH).map(k=>[k,k]),S.shape,v=>{S.shape=v;S.own={};run()});btns('nums',[1,2,3,4,5].map(v=>[v,String(v)]),S.n,v=>{S.n=v;S.own={};run()});btns('sets',Object.keys(SETS).map(k=>[k,k]),S.set,v=>{S.set=v;S.own={};ui();draw()});
+ if(!$('cols').contains(document.activeElement))$('cols').replaceChildren(...R.layers.map((_,j)=>{const i=document.createElement('input');i.type='color';i.value=colour(j);i.setAttribute('aria-label','Colour of layer '+(j+1));i.oninput=()=>{S.own[j]=i.value;ui();draw()};return i}))}
+function run(){stop();cutLayers();ui();draw()}
+const later=()=>{if(!timer)timer=setTimeout(()=>{timer=0;run()},40)};
+function stop(){cancelAnimationFrame(anim);anim=0}
+$('spray').onclick=()=>{stop();view='done';ui();if(matchMedia('(prefers-reduced-motion:reduce)').matches)return draw();const t0=performance.now(),n=R.layers.length;const f=t=>{const p=(t-t0)/1100;draw(p);anim=p<n?requestAnimationFrame(f):0;if(!anim)draw()};anim=requestAnimationFrame(f)};
+for(const k of ['zoom','simple','contrast'])$(k).oninput=e=>{S[k]=+e.target.value;S.own={};later()};
+$('cut').onchange=e=>{S.cut=e.target.checked;S.own={};run()};for(const k of ['name','artist'])$(k).oninput=e=>S[k]=e.target.value;
+let drag=null;$('stage').onpointerdown=e=>{drag=[e.clientX,e.clientY,S.x,S.y];$('stage').setPointerCapture(e.pointerId)};$('stage').onpointermove=e=>{if(!drag)return;const b=cv.getBoundingClientRect(),k=R.h/b.height;S.x=drag[2]+(e.clientX-drag[0])*k;S.y=drag[3]+(e.clientY-drag[1])*k;later()};$('stage').onpointerup=$('stage').onpointercancel=()=>drag=null;
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=mk(Math.max(1,Math.round(im.naturalWidth*k)),Math.max(1,Math.round(im.naturalHeight*k)));c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);photo=c;isSample=false;S.x=S.y=0;S.zoom=1;$('zoom').value=1;S.own={};view='done';run();$('msg').textContent='Drag the picture to move the photo in the frame.'};im.onerror=()=>{URL.revokeObjectURL(u);$('msg').textContent='This browser could not open that picture. Try a JPEG or PNG.'};im.src=u;e.target.value=''};
+const file=()=>(S.name||'stencil').trim().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'').toLowerCase()||'stencil';
+// game file: one PNG. A 3 x 2 sheet of 512 squares (white = hole), then a strip of 192 blocks, each block 3 bits as red, green, blue on or off
+const ABC=' ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-';
+function pack(){const c=mk(1536,1032),g=c.getContext('2d');g.imageSmoothingQuality='high';g.fillStyle='#000';g.fillRect(0,0,1536,1032);R.layers.forEach((l,j)=>g.drawImage(l.mask,(j%3)*512,Math.floor(j/3)*512,512,512));
+ const B=new Array(192).fill(0),two=(i,v)=>{B[i]=v>>3;B[i+1]=v&7},word=(i,t,n)=>[...t.normalize('NFD').replace(/[\u0300-\u036f]/g,'')].slice(0,n).forEach((q,j)=>two(i+j*2,Math.max(0,ABC.indexOf(q))));
+ B[0]=5;B[1]=2;B[2]=1;B[3]=R.layers.length;two(4,Math.round(R.w/8)-1);two(6,Math.round(R.h/8)-1);
+ R.layers.forEach((_,j)=>{const v=parseInt(colour(j).slice(1),16);[v>>16,v>>8&255,v&255].forEach((b,k)=>{const i=8+j*9+k*3;B[i]=b>>6;B[i+1]=b>>3&7;B[i+2]=b&7})});
+ word(62,S.name.trim()||'Photo stencil',24);word(110,S.artist.trim()||'You',20);
+ B.forEach((v,i)=>{g.fillStyle=`rgb(${v&4?255:0},${v&2?255:0},${v&1?255:0})`;g.fillRect(i*8,1024,8,8)});return c}
+
+$('send').onclick=async()=>{if(isSample){$('msg').textContent='Choose your own photo first.';$('msg').scrollIntoView({block:'center'});return}if(!S.name.trim()){$('msg').textContent='Give your stencil a name first.';$('name').focus();return}$('send').disabled=true;$('send').textContent='Sending';let t='No connection. Try again.';try{const b=await new Promise(r=>pack().toBlob(r,'image/png')),r=await fetch(WALL+'/api/send',{method:'POST',headers:{'content-type':'image/png'},body:b}),o=await r.json();t=r.ok?'Sent. It shows up once it has been checked.':o.error}catch(_){}$('msg').textContent=t;$('send').disabled=false;$('send').textContent='Send to the wall';$('msg').scrollIntoView({block:'center'})};
+$('savepic').onclick=()=>{const c=mk(cv.width,cv.height);art(c.getContext('2d'),c.width,c.height);c.toBlob(b=>{const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=file()+'.png';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),4000)},'image/png')};
+const start=d=>{if(d?.S){S={...S,...d.S};for(const k of ['zoom','simple','contrast','name','artist'])$(k).value=S[k];$('cut').checked=S.cut}run()};
+start(null);
+}
+</script></body></html>
